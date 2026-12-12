@@ -16,7 +16,7 @@ coverage:
 		--cov=freva-data-portal-worker \
 		--cov-report=html:coverage_report \
 		--junitxml report.xml \
-		--cov-report xml tests/
+		--cov-report xml
 	python -m coverage report --fail-under=98.5 --precision=2
 
 lint: types

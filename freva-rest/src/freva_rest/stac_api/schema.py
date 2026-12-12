@@ -177,9 +177,7 @@ class STACCollection(BaseModel):
     summaries: Optional[Dict[str, Any]] = Field(
         None, description="Collection summaries"
     )
-    assets: Optional[Dict[str, Any]] = Field(
-        None, description="Collection assets"
-    )
+    assets: Optional[Dict[str, Any]] = Field(None, description="Collection assets")
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -192,9 +190,7 @@ class STACCollection(BaseModel):
                 "extent": {
                     "spatial": {"bbox": [[-180, -90, 180, 90]]},
                     "temporal": {
-                        "interval": [
-                            ["2000-01-01T00:00:00Z", "2023-12-31T23:59:59Z"]
-                        ]
+                        "interval": [["2000-01-01T00:00:00Z", "2023-12-31T23:59:59Z"]]
                     },
                 },
                 "links": [
@@ -206,10 +202,7 @@ class STACCollection(BaseModel):
                     {
                         "rel": "items",
                         "type": "application/geo+json",
-                        "href": (
-                            "/api/freva-nextgen/stacapi/"
-                            "collections/cmip6/items"
-                        ),
+                        "href": ("/api/freva-nextgen/stacapi/collections/cmip6/items"),
                     },
                 ],
             }
@@ -220,9 +213,7 @@ class STACCollection(BaseModel):
 class CollectionsResponse(BaseModel):
     """STAC Collections list response model."""
 
-    collections: List[STACCollection] = Field(
-        ..., description="List of collections"
-    )
+    collections: List[STACCollection] = Field(..., description="List of collections")
     links: List[STACLinks] = Field(..., description="Navigation links")
     model_config = ConfigDict(
         json_schema_extra={
@@ -267,9 +258,7 @@ class STACItem(BaseModel):
     type: str = Field("Feature", description="GeoJSON type")
     stac_version: str = Field(STAC_VERSION, description="STAC version")
     id: str = Field(..., description="Item identifier")
-    geometry: Optional[Dict[str, Any]] = Field(
-        None, description="GeoJSON geometry"
-    )
+    geometry: Optional[Dict[str, Any]] = Field(None, description="GeoJSON geometry")
     bbox: Optional[List[float]] = Field(None, description="Bounding box")
     properties: Dict[str, Any] = Field(
         ..., description="Item properties including datetime"
@@ -441,9 +430,7 @@ class SearchPostRequest(BaseModel):
     collections: Optional[List[str]] = Field(
         None, description="Array of collection IDs to search"
     )
-    ids: Optional[List[str]] = Field(
-        None, description="Array of item IDs to search"
-    )
+    ids: Optional[List[str]] = Field(None, description="Array of item IDs to search")
     bbox: Optional[Tuple[float, float, float, float]] = Field(
         None,
         description="Bounding box [minx, miny, maxx, maxy]",
@@ -476,9 +463,7 @@ class SearchPostRequest(BaseModel):
     fields: Optional[Dict[str, List[str]]] = Field(
         None, description="Fields to include or exclude"
     )
-    filter: Optional[Dict[str, Any]] = Field(
-        None, description="CQL filter expression"
-    )
+    filter: Optional[Dict[str, Any]] = Field(None, description="CQL filter expression")
     visible_collections: Optional[List[str]] = Field(
         None,
         description=(
@@ -554,9 +539,7 @@ class STACConformance(BaseModel):
 class STACCollections(BaseModel):
     """STAC Collections response model."""
 
-    collections: List[STACCollection] = Field(
-        ..., description="List of collections"
-    )
+    collections: List[STACCollection] = Field(..., description="List of collections")
     links: List[STACLinks] = Field(..., description="Navigation links")
 
 

@@ -44,9 +44,7 @@ class Config:
         uniq_key: Literal["file", "uri"] = "file",
         flavour: Optional[str] = None,
     ) -> None:
-        config_host = host or cast(
-            str, self._get_databrowser_param_from_config("host")
-        )
+        config_host = host or cast(str, self._get_databrowser_param_from_config("host"))
 
         self.api_url = self.get_api_url(config_host)
         self._auth_cfg = AuthConfig(self.api_url)
@@ -201,9 +199,7 @@ class Config:
                 )
             return data
         except requests.exceptions.ConnectionError:
-            raise ValueError(
-                f"Could not connect to {self.databrowser_url}"
-            ) from None
+            raise ValueError(f"Could not connect to {self.databrowser_url}") from None
 
     def _get_databrowser_param_from_config(
         self, key: str, optional: bool = False
@@ -218,9 +214,7 @@ class Config:
             Path(appdirs.user_config_dir("freva")) / "freva.toml": "toml",
             Path(self.get_dirs(user=True)) / "freva.toml": "toml",
             freva_config: "toml",
-            Path(
-                os.environ.get("EVALUATION_SYSTEM_CONFIG_FILE") or eval_conf
-            ): "ini",
+            Path(os.environ.get("EVALUATION_SYSTEM_CONFIG_FILE") or eval_conf): "ini",
         }
 
         for config_path, config_type in paths.items():
@@ -243,9 +237,7 @@ class Config:
     @property
     def search_url(self) -> str:
         """Define the data search endpoint."""
-        return (
-            f"{self.databrowser_url}/data-search/{self.flavour}/{self.uniq_key}"
-        )
+        return f"{self.databrowser_url}/data-search/{self.flavour}/{self.uniq_key}"
 
     @property
     def zarr_loader_url(self) -> str:
@@ -265,10 +257,7 @@ class Config:
     @property
     def metadata_url(self) -> str:
         """Define the endpoint for the metadata search."""
-        return (
-            f"{self.databrowser_url}/metadata-search/"
-            f"{self.flavour}/{self.uniq_key}"
-        )
+        return f"{self.databrowser_url}/metadata-search/{self.flavour}/{self.uniq_key}"
 
     @staticmethod
     def _split_url(url: str) -> Tuple[str, str]:
@@ -364,9 +353,7 @@ class UserDataHandler:
                 validated_xarray_datasets.append(data)
 
         if not validated_paths and not validated_xarray_datasets:
-            raise FileNotFoundError(
-                "No valid file paths or xarray datasets found."
-            )
+            raise FileNotFoundError("No valid file paths or xarray datasets found.")
         return {
             "validated_user_paths": validated_paths,
             "validated_user_xrdatasets": validated_xarray_datasets,
@@ -464,28 +451,18 @@ class UserDataHandler:
         if len(times) > 0:
             try:
                 try:
-                    time_str = (
-                        f"[{times[0].isoformat()}Z TO {times[-1].isoformat()}Z]"
-                    )
+                    time_str = f"[{times[0].isoformat()}Z TO {times[-1].isoformat()}Z]"
                 except (AttributeError, IndexError):
                     time_str = "fx"
-                dt = (
-                    abs((times[1] - times[0]).total_seconds())
-                    if len(times) > 1
-                    else 0
-                )
+                dt = abs((times[1] - times[0]).total_seconds()) if len(times) > 1 else 0
             except Exception as non_cftime:
-                logger.info(
-                    "The time var is not based on the cftime: %s", non_cftime
-                )
+                logger.info("The time var is not based on the cftime: %s", non_cftime)
                 time_str = (
                     f"[{np.datetime_as_string(times[0], unit='s')}Z TO "
                     f"{np.datetime_as_string(times[-1], unit='s')}Z]"
                 )
                 dt = (
-                    abs(
-                        (times[1] - times[0]).astype("timedelta64[s]").astype(int)
-                    )
+                    abs((times[1] - times[0]).astype("timedelta64[s]").astype(int))
                     if len(times) > 1
                     else 0
                 )
@@ -508,15 +485,11 @@ class UserDataHandler:
             _data.setdefault("variable", variables[0])
         elif data_vars:  # pragma: no cover
             _data.setdefault("variable", data_vars[0])
-            logger.info(
-                f"No filtered variables found in {path}, using {data_vars[0]}"
-            )
+            logger.info(f"No filtered variables found in {path}, using {data_vars[0]}")
         else:  # pragma: no cover
             _data.setdefault("variable", None)
             logger.warning(f"No data variables found in {path}")
-        _data.setdefault(
-            "time_frequency", self._get_time_frequency(dt, time_freq)
-        )
+        _data.setdefault("time_frequency", self._get_time_frequency(dt, time_freq))
         _data["time"] = time_str
         _data.setdefault("cmor_table", _data["time_frequency"])
         _data.setdefault("version", "")

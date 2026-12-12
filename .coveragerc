@@ -1,6 +1,9 @@
 # .coveragerc to control coverage.py
 [run]
 branch = False
+# Paths relative to the checkout, so coverage from the CI jobs combines and
+# matches the repository on Codecov.
+relative_files = True
 omit = .converage*
        run_server.py
        */tests/*

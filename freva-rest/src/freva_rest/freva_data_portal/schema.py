@@ -152,9 +152,7 @@ class ZarrConversion(BaseModel):
         ),
     ] = None
     time_method: Annotated[
-        Optional[
-            Literal["mean", "sum", "min", "max", "std", "var", "median", "count"]
-        ],
+        Optional[Literal["mean", "sum", "min", "max", "std", "var", "median", "count"]],
         Field(
             title="Temporal reduction method",
             description=(
@@ -339,8 +337,7 @@ class PresignUrlResponse(BaseModel):
         Field(
             title="Expiry timestamp",
             description=(
-                "Unix timestamp (seconds since epoch) when the URL "
-                "becomes invalid."
+                "Unix timestamp (seconds since epoch) when the URL becomes invalid."
             ),
             examples=[time.time() + 600],
         ),

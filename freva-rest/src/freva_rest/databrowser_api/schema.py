@@ -179,8 +179,7 @@ def validate_flavour_name(name: Optional[str]) -> Optional[str]:
         return name
     if not re.match(r"^[a-zA-Z0-9_-]+$", name):
         raise ValueError(
-            "Flavour name can only contain letters, "
-            "numbers, underscores, and hyphens"
+            "Flavour name can only contain letters, numbers, underscores, and hyphens"
         )
     return name
 
@@ -252,8 +251,7 @@ class FlavourUpdateDefinition(BaseModel):
     flavour_name: Optional[str] = Field(
         None,
         description=(
-            "New name of the flavour. Omit it, or send `null`, to keep the "
-            "current one."
+            "New name of the flavour. Omit it, or send `null`, to keep the current one."
         ),
         examples=["nextgem", "custom_project"],
     )
@@ -334,9 +332,7 @@ class AddUserDataRequestBody(BaseModel):
     facets: Dict[str, Any] = Field(
         ...,
         description="Key-value pairs representing metadata search attributes.",
-        examples=[
-            {"project": "user-data", "product": "new", "institute": "globe"}
-        ],
+        examples=[{"project": "user-data", "product": "new", "institute": "globe"}],
     )
 
 

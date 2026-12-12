@@ -33,7 +33,7 @@ class VarGroup:
 
 def _dtype_itemsize(dtype: Any) -> int:
     dt = np.dtype(dtype)
-    if dt == object:
+    if dt.kind == "O":  # object dtype; `dt == object` reads as a type check
         return 64
     return cast(int, dt.itemsize)
 
@@ -45,9 +45,7 @@ def _group_vars_by_dims(ds: xr.Dataset) -> Tuple[VarGroup, ...]:
     for name, da in ds.data_vars.items():
         dims = cast(Tuple[str, ...], tuple(da.dims))
         groups.setdefault(dims, []).append(str(name))
-        itemsize_max[dims] = max(
-            itemsize_max.get(dims, 0), _dtype_itemsize(da.dtype)
-        )
+        itemsize_max[dims] = max(itemsize_max.get(dims, 0), _dtype_itemsize(da.dtype))
 
     out: List[VarGroup] = []
     for dims, names in groups.items():
@@ -173,9 +171,7 @@ class ChunkOptimizer:
                 for d in self.spatial_candidates
                 if d in ds.dims and d != primary_axis
             ]
-            rest = [
-                str(d) for d in dims if d != primary_axis and d not in spatial
-            ]
+            rest = [str(d) for d in dims if d != primary_axis and d not in spatial]
             return tuple(spatial + rest)
 
         # time_series: grow primary first, then other dims
@@ -185,9 +181,7 @@ class ChunkOptimizer:
         prio.extend([str(d) for d in dims if d != primary_axis])
         return tuple(prio)
 
-    def _est_bytes_for_group(
-        self, group: VarGroup, chunks: Dict[str, int]
-    ) -> int:
+    def _est_bytes_for_group(self, group: VarGroup, chunks: Dict[str, int]) -> int:
         n = 1
         for d in group.dims:
             if d in chunks:
@@ -270,9 +264,7 @@ class ChunkOptimizer:
                 chunks[d] = min(int(chunks[d]), int(self.max_chunks[d]))
             chunks[d] = max(1, min(int(chunks[d]), int(ds.sizes[d])))
 
-        est_by_group = {
-            g.key: self._est_bytes_for_group(g, chunks) for g in groups
-        }
+        est_by_group = {g.key: self._est_bytes_for_group(g, chunks) for g in groups}
 
         return ChunkPlan(
             chunks=dict(chunks),

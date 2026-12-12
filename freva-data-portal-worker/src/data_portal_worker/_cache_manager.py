@@ -12,8 +12,7 @@ _CLEANUP_INTERVAL = float(os.environ.get("API_CACHE_CLEANUP_INTERVAL", 6 * 3600)
 
 
 def run_cache_cleanup(force: bool = False) -> None:
-    """Evict stale/oversized xarray-prism cache files safely.
-    """
+    """Evict stale/oversized xarray-prism cache files safely."""
     try:
         import xarray_prism
 

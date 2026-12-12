@@ -1,0 +1,51 @@
+# Dev and test image for freva-nextgen: one per Python version.
+#
+# The justfile builds it on first use (or with `just build`). It holds the
+# conda-only libraries (GDAL, HDF5, netCDF, eccodes), every Python
+# dependency of the three packages and the lint, type and docs tools. The
+# packages themselves are editable installs pointing at /src, where the
+# checkout is mounted, so code edits apply without a rebuild. The image tag
+# carries a hash of the pyproject.toml files and of this file: a dependency
+# change gets a fresh image, nothing else does. No virtualenv: the
+# container is the environment.
+ARG PY=3.13
+FROM docker.io/mambaorg/micromamba:latest
+ARG PY
+USER root
+
+RUN micromamba install -y -q -n base -c conda-forge --override-channels \
+      python=${PY} pip just make git \
+      gdal rasterio h5py h5netcdf hdf5 netcdf4 cfgrib xarray cffi \
+ && micromamba clean -a -y
+
+ENV PATH=/opt/conda/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_ROOT_USER_ACTION=ignore \
+    PIP_NO_CACHE_DIR=1
+
+# The editable installs need the package sources to read their metadata;
+# at runtime the mounted checkout replaces /src, and the installs then
+# point at the live code. Entry points (freva-client, freva-rest-server,
+# data-loader-worker) are generated here, which is why a change to
+# pyproject.toml needs a new image.
+COPY freva-rest /src/freva-rest
+COPY freva-client /src/freva-client
+COPY freva-data-portal-worker /src/freva-data-portal-worker
+RUN python -m pip install --no-build-isolation flit-core appdirs \
+ && python -m pip install --no-build-isolation \
+      -e "/src/freva-rest[dev,tests,docs]" \
+      -e /src/freva-client \
+      -e "/src/freva-data-portal-worker[full]" \
+      pytest-xdist pytest-timeout coverage \
+      ruff codespell mypy pytest-stub IPython
+
+# `just <recipe>` in the container runs dev-env/container.just in /src.
+# HOME is writable whichever uid the justfile runs the container as.
+ENV JUST_JUSTFILE=/src/dev-env/container.just \
+    JUST_WORKING_DIRECTORY=/src \
+    HOME=/tmp
+WORKDIR /src
+ENTRYPOINT []
+CMD ["bash"]

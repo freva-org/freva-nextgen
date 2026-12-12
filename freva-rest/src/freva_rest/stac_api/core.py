@@ -191,9 +191,7 @@ class STACAPI:
     def _collection_fq(self, collection_id: str) -> str:
         """Build a quoted, escaped Solr filter for one collection id on the
         active axis."""
-        return (
-            f'{self.collection_axis}:"{self._escape_solr_value(collection_id)}"'
-        )
+        return f'{self.collection_axis}:"{self._escape_solr_value(collection_id)}"'
 
     async def _resolved_visible(self) -> Optional[List[str]]:
         """
@@ -443,15 +441,13 @@ class STACAPI:
                     "rel": "service-desc",
                     "type": "application/vnd.oai.openapi+json;version=3.0",
                     "title": "OpenAPI service description",
-                    "href": self.config.proxy
-                    + "/api/freva-nextgen/help/openapi.json",
+                    "href": self.config.proxy + "/api/freva-nextgen/help/openapi.json",
                 },
                 {
                     "rel": "service-doc",
                     "type": "text/html",
                     "title": "OpenAPI service documentation",
-                    "href": self.config.proxy
-                    + "/api/freva-nextgen/help#tag/STAC-API",
+                    "href": self.config.proxy + "/api/freva-nextgen/help#tag/STAC-API",
                 },
             ],
         }
@@ -513,9 +509,7 @@ class STACAPI:
         values = self._tagged_values(raw)
         return values[0] if values else None
 
-    async def _get_collection_metadata(
-        self, collection_id: str
-    ) -> Dict[str, Any]:
+    async def _get_collection_metadata(self, collection_id: str) -> Dict[str, Any]:
         """
         Fetch optional collection-level metadata from one representative
         file document of the collection.
@@ -560,8 +554,7 @@ class STACAPI:
             or f"Collection {collection_id.upper()}"
         )
         license_ = (
-            self._tagged_single(meta.get("stac_collection_license"))
-            or "proprietary"
+            self._tagged_single(meta.get("stac_collection_license")) or "proprietary"
         )
         keywords = self._tagged_values(meta.get("stac_collection_keywords")) or [
             collection_id,
@@ -596,9 +589,7 @@ class STACAPI:
             rel="license",
             href=license_url or "https://opensource.org/license/bsd-3-clause",
             title=(
-                "License"
-                if license_url
-                else "BSD 3-Clause 'New' or 'Revised' License"
+                "License" if license_url else "BSD 3-Clause 'New' or 'Revised' License"
             ),
             type="text/html",
             method="GET",
@@ -636,9 +627,7 @@ class STACAPI:
             ),
             STACLinks(
                 rel="items",
-                href=self._href(
-                    "/collections/" + collection_id + "/items"
-                ),
+                href=self._href("/collections/" + collection_id + "/items"),
                 type="application/geo+json",
                 title="Items",
                 method="GET",
@@ -647,9 +636,7 @@ class STACAPI:
             ),
             STACLinks(
                 rel="queryables",
-                href=self._href(
-                    "/collections/" + collection_id + "/queryables"
-                ),
+                href=self._href("/collections/" + collection_id + "/queryables"),
                 type="application/schema+json",
                 title="Queryables",
                 method="GET",
@@ -690,9 +677,7 @@ class STACAPI:
         if thumbnail_url:
             assets["thumbnail"] = {
                 "href": thumbnail_url,
-                "type": self._tagged_single(
-                    meta.get("stac_collection_thumbnail_type")
-                )
+                "type": self._tagged_single(meta.get("stac_collection_thumbnail_type"))
                 or "image/png",
                 "roles": ["thumbnail"],
                 "title": "Thumbnail",
@@ -733,9 +718,7 @@ class STACAPI:
         first_item = True
 
         for collection_id in collection_ids:
-            collection = await self.get_collection(
-                collection_id, verify_exists=False
-            )
+            collection = await self.get_collection(collection_id, verify_exists=False)
             if not first_item:
                 yield ","
             else:
@@ -834,9 +817,7 @@ class STACAPI:
         links_to_add = [
             {
                 "rel": "self",
-                "target": self._href(
-                    f"/collections/{collection_id}/items/{item_id}"
-                ),
+                "target": self._href(f"/collections/{collection_id}/items/{item_id}"),
                 "media_type": "application/json",
             },
             {
@@ -875,9 +856,7 @@ class STACAPI:
 
         return item
 
-    def _validate_pagination_token(
-        self, token: Optional[str], context_id: str
-    ) -> None:
+    def _validate_pagination_token(self, token: Optional[str], context_id: str) -> None:
         """Validate a pagination token's context without touching Solr.
 
         A token is ``"<direction>:<context>:<pivot>"``. Reject tokens minted
@@ -889,10 +868,7 @@ class STACAPI:
             if token_context != context_id:
                 raise HTTPException(
                     status_code=400,
-                    detail=(
-                        "Pagination token does not match this request "
-                        "context."
-                    ),
+                    detail=("Pagination token does not match this request context."),
                 )
 
     async def _paginated_items_search(
@@ -1099,9 +1075,7 @@ class STACAPI:
         # Preserve scoping parameters (visible_collections) on the
         # self/next/prev pagination links so the scope survives paging.
         base_params.update(self._scoping_params())
-        base_url = self._stac_base() + (
-            f"/collections/{collection_id}/items"
-        )
+        base_url = self._stac_base() + (f"/collections/{collection_id}/items")
 
         filters = [self._collection_fq(collection_id)]
 
@@ -1117,8 +1091,7 @@ class STACAPI:
             coords = [float(c) for c in bbox.split(",")]
             minx, miny, maxx, maxy = coords
             bbox_fq = (
-                "{{!field f=bbox}}"
-                "Intersects(ENVELOPE({minx},{maxx},{maxy},{miny}))"
+                "{{!field f=bbox}}Intersects(ENVELOPE({minx},{maxx},{maxy},{miny}))"
             ).format(minx=minx, maxx=maxx, maxy=maxy, miny=miny)
             filters.append(bbox_fq)
 
@@ -1217,9 +1190,7 @@ class STACAPI:
                     if isinstance(value, str):
                         escaped_value = value
                         for char in self.solr_object.escape_chars:
-                            escaped_value = escaped_value.replace(
-                                char, f"\\{char}"
-                            )
+                            escaped_value = escaped_value.replace(char, f"\\{char}")
                         return [f'{field}:"{escaped_value}"']
                     else:
                         return [f"{field}:{value}"]
@@ -1235,9 +1206,7 @@ class STACAPI:
                     if isinstance(value, str):
                         escaped_value = value
                         for char in self.solr_object.escape_chars:
-                            escaped_value = escaped_value.replace(
-                                char, f"\\{char}"
-                            )
+                            escaped_value = escaped_value.replace(char, f"\\{char}")
                         return [f'-{field}:"{escaped_value}"']
                     else:
                         return [f"-{field}:{value}"]
@@ -1340,14 +1309,10 @@ class STACAPI:
                 if isinstance(prop, dict) and prop.get("property") == "datetime":
                     if isinstance(interval, dict) and "interval" in interval:
                         start, end = interval["interval"]
-                        return [
-                            f"{{!field f=time op=Intersects}}[{start} TO {end}]"
-                        ]
+                        return [f"{{!field f=time op=Intersects}}[{start} TO {end}]"]
                     elif isinstance(interval, list) and len(interval) == 2:
                         start, end = interval
-                        return [
-                            f"{{!field f=time op=Intersects}}[{start} TO {end}]"
-                        ]
+                        return [f"{{!field f=time op=Intersects}}[{start} TO {end}]"]
             return []
 
         return []
@@ -1448,22 +1413,16 @@ class STACAPI:
         # CQL2 filter handling
         if filter:
             try:
-                filter_obj = (
-                    json.loads(filter) if isinstance(filter, str) else filter
-                )
+                filter_obj = json.loads(filter) if isinstance(filter, str) else filter
                 cql2_filters = self._parse_cql2_filter(filter_obj)
                 filters.extend(cql2_filters)
             except HTTPException:  # pragma: no cover
                 raise
             except json.JSONDecodeError as e:
-                raise HTTPException(
-                    status_code=400, detail=f"Invalid CQL2 JSON: {e}"
-                )
+                raise HTTPException(status_code=400, detail=f"Invalid CQL2 JSON: {e}")
             except Exception as e:
                 logger.error(f"Failed to parse CQL2 filter: {e}")
-                raise HTTPException(
-                    status_code=400, detail=f"Invalid CQL2 filter: {e}"
-                )
+                raise HTTPException(status_code=400, detail=f"Invalid CQL2 filter: {e}")
 
         # standard filters if CQL2 didn't handle them
         axis_prefix = f"{self.collection_axis}:"
@@ -1521,8 +1480,7 @@ class STACAPI:
             coords = [float(c) for c in bbox.split(",")]
             minx, miny, maxx, maxy = coords
             bbox_fq = (
-                "{{!field f=bbox}}"
-                "Intersects(ENVELOPE({minx},{maxx},{maxy},{miny}))"
+                "{{!field f=bbox}}Intersects(ENVELOPE({minx},{maxx},{maxy},{miny}))"
             ).format(minx=minx, maxx=maxx, maxy=maxy, miny=miny)
             filters.append(bbox_fq)
 
@@ -1567,9 +1525,7 @@ class STACAPI:
         # Convert filter dict to JSON string for processing req
         filter_str = None
         if filter:
-            filter_str = (
-                json.dumps(filter) if isinstance(filter, dict) else str(filter)
-            )
+            filter_str = json.dumps(filter) if isinstance(filter, dict) else str(filter)
 
         # execute get_search with converted parameters
         async for chunk in self.get_search(
@@ -1615,9 +1571,7 @@ class STACAPI:
             async with self.solr_object._session_get() as res:
                 _, search = res
 
-            facet_fields = (
-                search.get("facet_counts", {}).get("facet_fields", {})
-            )
+            facet_fields = search.get("facet_counts", {}).get("facet_fields", {})
             facet_values: Dict[str, List[str]] = {}
             for facet_name, facet_data in facet_fields.items():
                 if isinstance(facet_data, list) and len(facet_data) > 1:
@@ -1639,8 +1593,7 @@ class STACAPI:
         collection_values = await self.get_all_collection_facets()
         collection_prop: Dict[str, Any] = {
             "description": (
-                "STAC collection identifier "
-                f"(collection axis: {self.collection_axis})"
+                f"STAC collection identifier (collection axis: {self.collection_axis})"
             ),
             "type": "string",
         }
@@ -1693,9 +1646,7 @@ class STACAPI:
 
         return queryables_schema
 
-    async def get_collection_queryables(
-        self, collection_id: str
-    ) -> Dict[str, Any]:
+    async def get_collection_queryables(self, collection_id: str) -> Dict[str, Any]:
         """Get collection-specific queryables schema."""
         collection_ids = await self.get_all_collection_facets()
         if collection_id not in collection_ids:

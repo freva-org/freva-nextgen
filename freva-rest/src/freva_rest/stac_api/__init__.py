@@ -1,4 +1,4 @@
-""" Reconstruct the Rest API endpoints of STAC-API."""
+"""Reconstruct the Rest API endpoints of STAC-API."""
 
 from freva_rest import __version__
 

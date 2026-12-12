@@ -865,9 +865,7 @@ class Solr:
         # dict.fromkeys de-duplicates while keeping the order, the mandatory
         # fields are prepended so that they always survive de-duplication.
         return list(
-            dict.fromkeys(
-                [self.uniq_key, *self.always_return_fields, *requested]
-            )
+            dict.fromkeys([self.uniq_key, *self.always_return_fields, *requested])
         )
 
     def _translate_docs(self, docs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

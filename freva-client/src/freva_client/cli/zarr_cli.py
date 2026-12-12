@@ -17,7 +17,6 @@ from .cli_utils import version_callback
 
 
 class _AggOpts(TypedDict, total=False):
-
     join: Literal["outer", "inner", "exact", "left", "right"]
     compat: Literal["no_conflicts", "equals", "override"]
     data_vars: Literal["minimal", "different", "all"]
@@ -111,9 +110,7 @@ TIME_FREQ_HELP = (
     "Reduce the time dimension to this frequency server side, e.g. to "
     "stream monthly means instead of daily data."
 )
-TIME_METHOD_HELP = (
-    "How to reduce each time group. Requires --time-freq. Default: mean."
-)
+TIME_METHOD_HELP = "How to reduce each time group. Requires --time-freq. Default: mean."
 CLIMATOLOGY_HELP = (
     "Interpret --time-freq as a climatology (one value per period of the "
     "year, over the whole record) instead of a resampling (one value per "
@@ -124,8 +121,7 @@ MIN_COVERAGE_HELP = (
     "time steps were valid. Requires --time-freq."
 )
 REDUCE_DTYPE_HELP = (
-    "Output dtype of reduced variables. Requires --time-freq. "
-    "Default: float32."
+    "Output dtype of reduced variables. Requires --time-freq. Default: float32."
 )
 
 
@@ -189,9 +185,7 @@ def zarr_convert(
     paths: List[str] = typer.Argument(
         help="Paths to data files that should be aggregated."
     ),
-    public: bool = typer.Option(
-        False, "--public", help="Make any zarr url public"
-    ),
+    public: bool = typer.Option(False, "--public", help="Make any zarr url public"),
     ttl_seconds: float = typer.Option(
         86400.0,
         "--ttl-seconds",
@@ -256,9 +250,7 @@ def zarr_convert(
     time_method: Optional[TimeMethod] = typer.Option(
         None, "--time-method", help=TIME_METHOD_HELP
     ),
-    climatology: bool = typer.Option(
-        False, "--climatology", help=CLIMATOLOGY_HELP
-    ),
+    climatology: bool = typer.Option(False, "--climatology", help=CLIMATOLOGY_HELP),
     min_coverage: float = typer.Option(
         0.0, "--min-coverage", min=0.0, max=1.0, help=MIN_COVERAGE_HELP
     ),
@@ -318,9 +310,7 @@ def zarr_convert(
     }
     zarr_options = {k: v for k, v in zarr_options.items() if v is not None}
     zarr_options.update(
-        reduction_options(
-            time_freq, time_method, climatology, min_coverage, dtype
-        )
+        reduction_options(time_freq, time_method, climatology, min_coverage, dtype)
     )
 
     results = z_utils.convert(

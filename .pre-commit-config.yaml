@@ -1,0 +1,77 @@
+# Hooks delegate to the just recipes, which run in the dev containers, so
+# local checks match CI.
+#
+# pre-commit: fast checks restricted to the staged files.
+# pre-push:   what CI runs (lint, types, docs, tests) on the whole code.
+#
+# Install with `just hooks` (part of `just setup`); needs pre-commit and
+# just on the host. Skip once with --no-verify.
+default_install_hook_types: [pre-commit, pre-push]
+repos:
+  - repo: local
+    hooks:
+      # --- pre-commit: staged files only ---------------------------------
+      # Reformats staged files in place. If it changes anything, pre-commit
+      # stops the commit: review, `git add` the files and commit again.
+      - id: format
+        name: format (staged files, ruff)
+        entry: just fmt
+        language: system
+        types: [python]
+        files: ^freva-[^/]+/src/
+        require_serial: true
+        stages: [pre-commit]
+      - id: lint
+        name: lint (staged files)
+        entry: just lint
+        language: system
+        types: [python]
+        files: ^freva-[^/]+/src/
+        require_serial: true
+        stages: [pre-commit]
+      # mypy follows imports anyway, so checking only the staged files is not
+      # faster and would miss breakage in importing modules; its cache keeps
+      # the full run incremental.
+      - id: types
+        name: types (just types, if src changed)
+        entry: just types
+        language: system
+        types: [python]
+        files: ^freva-[^/]+/src/
+        pass_filenames: false
+        stages: [pre-commit]
+      - id: docs-spell
+        name: docs spelling (staged files)
+        entry: just spell
+        language: system
+        types: [text]
+        files: ^docs/source/
+        require_serial: true
+        stages: [pre-commit]
+
+      # --- pre-push: full suite on the whole code ------------------------
+      # Lint and types share one container start; fail_fast skips the docs
+      # and the slow tests if they fail.
+      - id: checks
+        name: lint, types (just checks)
+        entry: just checks
+        language: system
+        pass_filenames: false
+        always_run: true
+        fail_fast: true
+        stages: [pre-push]
+      - id: docs
+        name: docs (just docs)
+        entry: just docs
+        language: system
+        pass_filenames: false
+        always_run: true
+        fail_fast: true
+        stages: [pre-push]
+      - id: test
+        name: test (just test)
+        entry: just test
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

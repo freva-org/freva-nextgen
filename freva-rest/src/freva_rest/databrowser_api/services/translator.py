@@ -49,7 +49,7 @@ class Translator:
 
     flavour: str
     translate: bool = True
-    config: Optional['ServerConfig'] = None
+    config: Optional["ServerConfig"] = None
     flavours: tuple[FlavourType, ...] = (
         "freva",
         "cmip6",
@@ -274,6 +274,7 @@ class Flavour:
 
     allowed_flavour_query_params = {"flavour_name", "owner", "multi_version"}
     """Set of allowed query parameters for flavour queries."""
+
     async def query_flavour_mongo(
         self,
         user_name: Optional[str] = None,
@@ -321,7 +322,7 @@ class Flavour:
                     owner=doc["owner"],
                     who_created=doc.get("who_created", ""),
                     ctime=doc.get("ctime", ""),
-                    mtime=doc.get("mtime", "")
+                    mtime=doc.get("mtime", ""),
                 )
                 for doc in docs
             ]
@@ -365,16 +366,16 @@ class Flavour:
             Status 500 if there's an error inserting into MongoDB.
         """
         effective_owner = "global" if flavour_def.is_global else user_name
-        if (
-            flavour_def.is_global
-            and flavour_def.flavour_name.lower()
-            in [f.lower() for f in BUILTIN_FLAVOURS]
-        ):
+        if flavour_def.is_global and flavour_def.flavour_name.lower() in [
+            f.lower() for f in BUILTIN_FLAVOURS
+        ]:
             logger.warning(
-                ("'%s' has chosen '%s' as flavour name, "
-                 "but this conflicts with a global flavours."),
+                (
+                    "'%s' has chosen '%s' as flavour name, "
+                    "but this conflicts with a global flavours."
+                ),
                 user_name,
-                flavour_def.flavour_name
+                flavour_def.flavour_name,
             )
             raise HTTPException(
                 status_code=409,
@@ -384,7 +385,7 @@ class Flavour:
                     f"Please choose another `falvour_name` or "
                     f"use update endpoint to modify existing "
                     f" flavour."
-                )
+                ),
             )
 
         try:
@@ -399,7 +400,7 @@ class Flavour:
                 logger.warning(
                     "'%s' tried to add flavour '%s', but it already exists.",
                     user_name,
-                    flavour_def.flavour_name
+                    flavour_def.flavour_name,
                 )
                 raise HTTPException(
                     409,
@@ -407,7 +408,7 @@ class Flavour:
                         f"{owner_type.capitalize()} flavour "
                         f"'{flavour_def.flavour_name}' already exists. "
                         f"To change it please use the update endpoint."
-                    )
+                    ),
                 )
         except HTTPException as e:
             if e.status_code != 404:
@@ -419,7 +420,7 @@ class Flavour:
             "owner": effective_owner,
             "who_created": user_name,
             "ctime": datetime.now().isoformat(),
-            "mtime": datetime.now().isoformat()
+            "mtime": datetime.now().isoformat(),
         }
 
         try:
@@ -428,7 +429,7 @@ class Flavour:
                 "Added flavour '%s' for user '%s' with mapping: %s",
                 flavour_def.flavour_name,
                 user_name,
-                flavour_def.mapping
+                flavour_def.mapping,
             )
             return {
                 "status": f"Flavour '{flavour_def.flavour_name}' added successfully"
@@ -438,7 +439,7 @@ class Flavour:
                 "%s's attempt to add flavour '%s' failed: %s",
                 user_name,
                 flavour_def.flavour_name,
-                error
+                error,
             )
             raise HTTPException(status_code=500, detail="Failed to add flavour")
 
@@ -473,32 +474,27 @@ class Flavour:
 
         if old_name.lower() in BUILTIN_FLAVOURS and flavour_def.is_global:
             logger.warning(
-                "'%s' tried to update built-in flavour '%s'.",
-                user_name,
-                old_name
+                "'%s' tried to update built-in flavour '%s'.", user_name, old_name
             )
             raise HTTPException(
-                status_code=422,
-                detail=f"Cannot update built-in flavour '{old_name}'"
+                status_code=422, detail=f"Cannot update built-in flavour '{old_name}'"
             )
 
         if not matching:
             logger.warning(
                 "'%s' tried to update flavour '%s', but it does not exist.",
                 user_name,
-                old_name
+                old_name,
             )
             raise HTTPException(
-                status_code=404,
-                detail=f"Flavour '{old_name}' not found"
+                status_code=404, detail=f"Flavour '{old_name}' not found"
             )
 
         current_flavour = matching[0]
 
         if target_name != old_name:
             conflict_check = await self.query_flavour_mongo(
-                effective_owner,
-                target_name
+                effective_owner, target_name
             )
             if any(f.owner == effective_owner for f in conflict_check):
                 logger.warning(
@@ -506,11 +502,10 @@ class Flavour:
                     "but that name already exists.",
                     user_name,
                     old_name,
-                    target_name
+                    target_name,
                 )
                 raise HTTPException(
-                    status_code=409,
-                    detail=f"Flavour '{target_name}' already exists"
+                    status_code=409, detail=f"Flavour '{target_name}' already exists"
                 )
 
         updated_mapping = {**current_flavour.mapping, **flavour_def.mapping}
@@ -523,14 +518,10 @@ class Flavour:
         # Since mtime always changes, we check if there are any
         # important changes happens to avoid unnecessary updates
         has_meaningful_changes = (
-            target_name != old_name
-            or updated_mapping != current_flavour.mapping
+            target_name != old_name or updated_mapping != current_flavour.mapping
         )
 
-        update_fields = {
-            "mapping": updated_mapping,
-            "flavour_name": target_name
-        }
+        update_fields = {"mapping": updated_mapping, "flavour_name": target_name}
 
         if flavour_def.is_global and has_meaningful_changes:
             update_fields["who_created"] = user_name
@@ -538,11 +529,8 @@ class Flavour:
 
         try:
             result = await self._config.mongo_collection_flavours.update_one(
-                {
-                    "flavour_name": old_name,
-                    "owner": effective_owner
-                },
-                {"$set": update_fields}
+                {"flavour_name": old_name, "owner": effective_owner},
+                {"$set": update_fields},
             )
 
             if result.modified_count == 0:
@@ -553,7 +541,7 @@ class Flavour:
                 old_name,
                 target_name,
                 effective_owner,
-                user_name
+                user_name,
             )
             return {"status": "Flavour updated successfully"}
 
@@ -604,42 +592,44 @@ class Flavour:
             logger.error(
                 "Attempt to delete built-in flavour: %s by user: %s",
                 flavour_name,
-                user_name
+                user_name,
             )
             raise HTTPException(
                 status_code=422,
-                detail=f"Cannot delete built-in flavour '{flavour_name}'"
+                detail=f"Cannot delete built-in flavour '{flavour_name}'",
             )
         effective_user = "global" if is_global else user_name
         try:
-            result = await self._config.mongo_collection_flavours.delete_one({
-                "flavour_name": flavour_name,
-                "owner": effective_user
-            })
+            result = await self._config.mongo_collection_flavours.delete_one(
+                {"flavour_name": flavour_name, "owner": effective_user}
+            )
             if result.deleted_count == 0:
                 logger.error(
                     "user '%s' tried to delete %s flavour '%s'",
                     user_name,
                     flavour_name,
-                    effective_user
+                    effective_user,
                 )
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Flavour '{flavour_name}' is built-in or does not exist"
+                    detail=f"Flavour '{flavour_name}' is built-in or does not exist",
                 )
             flavour_type = "global" if is_global else "personal"
             logger.info(
                 "Deleted %s flavour '%s' for user '%s'",
                 flavour_type,
                 flavour_name,
-                effective_user
+                effective_user,
             )
-            return cast(FlavourDeleteResponse, {
-                "status": (
-                    f"{flavour_type.capitalize()} flavour "
-                    f"'{flavour_name}' deleted successfully"
-                )
-            })
+            return cast(
+                FlavourDeleteResponse,
+                {
+                    "status": (
+                        f"{flavour_type.capitalize()} flavour "
+                        f"'{flavour_name}' deleted successfully"
+                    )
+                },
+            )
         except HTTPException:
             raise
         except Exception as error:
@@ -647,7 +637,7 @@ class Flavour:
                 "user '%s' failed to delete flavour '%s': %s",
                 user_name,
                 flavour_name,
-                error
+                error,
             )
             raise HTTPException(500, "Failed to delete flavour")
 
@@ -691,21 +681,19 @@ class Flavour:
                         "'%s' attempted to access flavour '%s' "
                         "of user '%s' which is not allowed."
                     ),
-                    user_name, flavour, input_username
+                    user_name,
+                    flavour,
+                    input_username,
                 )
                 raise HTTPException(status_code=422, detail=await get_error_details())
             owner = user_name
 
         all_flavours = await temp_flavour.get_all_flavours(
-            user_name,
-            flavour_name=flavour,
-            owner=owner
+            user_name, flavour_name=flavour, owner=owner
         )
         if not any(f.flavour_name == flavour for f in all_flavours):
             logger.error(
-                "%s attempted to use invalid flavour '%s'",
-                user_name,
-                original_flavour
+                "%s attempted to use invalid flavour '%s'", user_name, original_flavour
             )
             raise HTTPException(status_code=422, detail=await get_error_details())
 
@@ -719,10 +707,7 @@ class Flavour:
 
     @classmethod
     def validate_flavour_parameters(
-        cls,
-        config: ServerConfig,
-        request: Request,
-        **params: Any
+        cls, config: ServerConfig, request: Request, **params: Any
     ) -> "Flavour":
         """Validate flavour query parameters and return Solr instance.
 
@@ -754,7 +739,7 @@ class Flavour:
                     detail=(
                         f"Invalid parameter '{param}'. Valid parameters: "
                         f"{list(cls.allowed_flavour_query_params)}"
-                    )
+                    ),
                 )
         return cls(config=config)
 
@@ -785,7 +770,7 @@ class Flavour:
                     who_created="freva",
                     # TODO: any better way to set current time?
                     ctime=datetime.now().isoformat(),
-                    mtime=datetime.now().isoformat()
+                    mtime=datetime.now().isoformat(),
                 )
             )
         return results
@@ -794,7 +779,7 @@ class Flavour:
         self,
         user_name: Optional[str] = None,
         flavour_name: Optional[str] = None,
-        owner: Optional[str] = None
+        owner: Optional[str] = None,
     ) -> List[FlavourResponse]:
         """
         Get all available flavours (built-in + custom) with optional filtering.
@@ -825,11 +810,13 @@ class Flavour:
         custom = [f for f in raw_custom if (owner is None or f.owner == owner)]
         all_builtins = await self.list_builtin_flavours()
         builtins = [
-            f for f in all_builtins
+            f
+            for f in all_builtins
             if (flavour_name is None or f.flavour_name == flavour_name)
             and (owner is None or f.owner == owner)
         ]
         from collections import Counter
+
         all_flavours = builtins + custom
         name_counts = Counter(f.flavour_name for f in all_flavours)
 
@@ -837,7 +824,6 @@ class Flavour:
             original_name = flavour_response.flavour_name
             if name_counts[original_name] > 1 and flavour_response.owner != "global":
                 flavour_response.flavour_name = (
-                    f"{flavour_response.owner}"
-                    f":{original_name}"
+                    f"{flavour_response.owner}:{original_name}"
                 )
         return all_flavours
