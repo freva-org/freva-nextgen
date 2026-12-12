@@ -145,7 +145,7 @@ jobs:
   # One job per suite and Python version. The client and the worker are
   # installed by users on many Pythons, so they get the whole matrix;
   # freva-rest runs on the oldest and the newest; the integration suite,
-  # which exercises everything together, on the newest.
+  # which exercises everything together, on one (3.14).
   tests:
     name: ${{ matrix.suite }} (py${{ matrix.python }})
     needs: changes
@@ -154,13 +154,13 @@ jobs:
       fail-fast: false
       matrix:
         suite: [client, portal, rest, integration]
-        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python: ["3.12", "3.13", "3.14", "3.15"]
         exclude:
-          - {suite: rest, python: "3.11"}
-          - {suite: rest, python: "3.12"}
-          - {suite: integration, python: "3.11"}
-          - {suite: integration, python: "3.11"}
+          - {suite: rest, python: "3.13"}
+          - {suite: rest, python: "3.14"}
+          - {suite: integration, python: "3.12"}
           - {suite: integration, python: "3.13"}
+          - {suite: integration, python: "3.15"}
     steps:
       - name: Skip unless needed
         id: needed
