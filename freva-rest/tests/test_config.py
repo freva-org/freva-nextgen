@@ -240,3 +240,16 @@ class TestSolrConnection:
 
         assert cfg.solr_fields == []
         assert cfg.solr_fields != [""]
+
+
+def test_token_lifetimes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """From the config file, the packaged defaults, or keyword/env first."""
+    monkeypatch.setenv("API_TESTS", "1")
+    defaults = ServerConfig()
+    assert (defaults.token_max_days, defaults.admin_token_max_days) == (365, 30)
+    toml = tmp_path / "api.toml"
+    toml.write_text("[restAPI]\ntoken_max_days = 90\nadmin_token_max_days = 7\n")
+    cfg = ServerConfig(config=toml)
+    assert (cfg.token_max_days, cfg.admin_token_max_days) == (90, 7)
+    cfg = ServerConfig(config=toml, token_max_days=10)
+    assert cfg.token_max_days == 10

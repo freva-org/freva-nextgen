@@ -34,12 +34,16 @@ def _get_flavours(
     )
 
 
+NO_AUTH = {"Authorization": None}
+"""Send no token at all (the tests send a service token by default)."""
+
+
 def _post_flavour(base: str, payload: Dict[str, Any], *, token: str | None = None):
     """POST /databrowser/flavours."""
     return requests.post(
         f"{base}/databrowser/flavours",
         json=payload,
-        headers=_auth_headers(token) if token else None,
+        headers=_auth_headers(token) if token else NO_AUTH,
     )
 
 
@@ -50,7 +54,7 @@ def _put_flavour(
     return requests.put(
         f"{base}/databrowser/flavours/{name}",
         json=payload,
-        headers=_auth_headers(token) if token else None,
+        headers=_auth_headers(token) if token else NO_AUTH,
     )
 
 
@@ -63,7 +67,7 @@ def _delete_flavour(
         url = f"{url}?{query}"
     return requests.delete(
         url,
-        headers=_auth_headers(token) if token else None,
+        headers=_auth_headers(token) if token else NO_AUTH,
     )
 
 

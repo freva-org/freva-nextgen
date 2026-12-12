@@ -5,6 +5,7 @@ from typing import Annotated, Dict, List, Literal, Optional, Union, cast
 
 from fastapi import (
     Body,
+    Depends,
     HTTPException,
     Path,
     Query,
@@ -17,12 +18,11 @@ from fastapi.responses import (
     PlainTextResponse,
     StreamingResponse,
 )
-from py_oidc_auth import IDToken as TokenPayload
-from py_oidc_auth.utils import get_username
 
-from freva_rest.auth import auth, get_system_username
+from freva_rest.context import Access, read_access, require
 from freva_rest.logger import logger
-from freva_rest.rest import app, server_config
+from freva_rest.projects.access import FLAVOURS, USERDATA, ZARR
+from freva_rest.rest import app
 
 from ..utils.base_utils import ReductionDict
 from ..utils.presign_utils import MAX_TTL_SECONDS, MIN_TTL_SECONDS
@@ -50,7 +50,7 @@ from .zarr import publish_docs, zarr_response
     response_model=SearchFlavours,
 )
 async def overview(
-    current_user: Optional[TokenPayload] = auth.optional(),
+    access: Access = Depends(read_access),
     request: Request = Required,
 ) -> SearchFlavours:
     """Get all available search flavours and their attributes.
@@ -63,12 +63,10 @@ async def overview(
 
     **Note:** Authentication required to access personal flavours.
     """
-    user_name = (
-        await get_username(current_user, dict(request.headers), auth.config) or "global"
-    )
-    flavour_instance = Flavour(server_config)
+    user_name = access.username
+    flavour_instance = Flavour(access.ctx)
     all_flavour_responses = await flavour_instance.get_all_flavours(user_name)
-    search = DatabrowserSearch(server_config)
+    search = DatabrowserSearch(access.ctx)
     return await search.overview_process(all_flavour_responses, user_name)
 
 
@@ -89,7 +87,7 @@ async def metadata_search(
     translate: Annotated[bool, SolrSchema.params["translate"]] = True,
     facets: Annotated[Union[List[str], None], SolrSchema.params["facets"]] = None,
     request: Request = Required,
-    current_user: Optional[TokenPayload] = auth.optional(),
+    access: Access = Depends(read_access),
 ) -> JSONResponse:
     """Query the available metadata.
 
@@ -103,11 +101,9 @@ async def metadata_search(
 
     **Note:** Authentication required to access personal flavours.
     """
-    user_name = (
-        await get_username(current_user, dict(request.headers), auth.config) or "global"
-    )
+    user_name = access.username
     search = await DatabrowserSearch.validate_parameters(
-        server_config,
+        access.ctx,
         flavour=flavour,
         uniq_key=uniq_key,
         multi_version=multi_version,
@@ -145,7 +141,7 @@ async def data_search(
     multi_version: Annotated[bool, SolrSchema.params["multi_version"]] = False,
     translate: Annotated[bool, SolrSchema.params["translate"]] = True,
     request: Request = Required,
-    current_user: Optional[TokenPayload] = auth.optional(),
+    access: Access = Depends(read_access),
 ) -> StreamingResponse:
     """Search for datasets.
 
@@ -158,11 +154,9 @@ async def data_search(
 
     **Note:** Authentication required to access personal flavours.
     """
-    user_name = (
-        await get_username(current_user, dict(request.headers), auth.config) or "global"
-    )
+    user_name = access.username
     search = await DatabrowserSearch.validate_parameters(
-        server_config,
+        access.ctx,
         flavour=flavour,
         uniq_key=uniq_key,
         start=start,
@@ -198,7 +192,7 @@ async def intake_catalogue(
     translate: Annotated[bool, SolrSchema.params["translate"]] = True,
     max_results: Annotated[int, SolrSchema.params["max_results"]] = -1,
     request: Request = Required,
-    current_user: Optional[TokenPayload] = auth.optional(),
+    access: Access = Depends(read_access),
 ) -> StreamingResponse:
     """Create an intake catalogue from a freva search.
 
@@ -211,11 +205,9 @@ async def intake_catalogue(
 
     **Note:** Authentication required to access personal flavours.
     """
-    user_name = (
-        await get_username(current_user, dict(request.headers), auth.config) or "global"
-    )
+    user_name = access.username
     search = await DatabrowserSearch.validate_parameters(
-        server_config,
+        access.ctx,
         flavour=flavour,
         uniq_key=uniq_key,
         start=start,
@@ -259,7 +251,7 @@ async def stac_catalogue(
     translate: Annotated[bool, SolrSchema.params["translate"]] = True,
     max_results: Annotated[int, SolrSchema.params["max_results"]] = -1,
     request: Request = Required,
-    current_user: Optional[TokenPayload] = auth.optional(),
+    access: Access = Depends(read_access),
 ) -> Response:
     """Create a STAC catalogue from a freva search.
 
@@ -271,11 +263,9 @@ async def stac_catalogue(
 
     **Note:** Authentication required to access personal flavours.
     """
-    user_name = (
-        await get_username(current_user, dict(request.headers), auth.config) or "global"
-    )
+    user_name = access.username
     stac_instance = await STAC.validate_parameters(
-        server_config,
+        access.ctx,
         flavour=flavour,
         uniq_key=uniq_key,
         start=start,
@@ -319,14 +309,12 @@ async def extended_search(
     facets: Annotated[Union[List[str], None], SolrSchema.params["facets"]] = None,
     fields: Annotated[Union[List[str], None], SolrSchema.params["fields"]] = None,
     request: Request = Required,
-    current_user: Optional[TokenPayload] = auth.optional(),
+    access: Access = Depends(read_access),
 ) -> JSONResponse:
     """This endpoint is used by the databrowser web ui client."""
-    user_name = (
-        await get_username(current_user, dict(request.headers), auth.config) or "global"
-    )
+    user_name = access.username
     search = await DatabrowserSearch.validate_parameters(
-        server_config,
+        access.ctx,
         flavour=flavour,
         uniq_key=uniq_key,
         start=start,
@@ -336,10 +324,10 @@ async def extended_search(
         **SolrSchema.process_parameters(request),
     )
 
-    if "zarr-stream" not in server_config.services:
+    if "zarr-stream" not in access.ctx.services:
         zarr_stream = False
-    username = await get_system_username(current_user)
-    if zarr_stream and current_user is None:
+    username = await access.system_username()
+    if zarr_stream and ZARR not in access.principal.scopes:
         logger.error("User not authenticated for zarr stream.")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -509,7 +497,7 @@ async def load_data(
         ),
     ] = "float32",
     request: Request = Required,
-    current_user: TokenPayload = auth.required(),
+    access: Access = Depends(require(ZARR)),
 ) -> StreamingResponse:
     """Search for datasets and stream the results as zarr.
 
@@ -519,16 +507,14 @@ async def load_data(
 
     **Note:** The urls are only temporary and will be invalidated.
     """
-    if "zarr-stream" not in (server_config.services or []):
+    if "zarr-stream" not in (access.ctx.services or []):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Service not enabled.",
         )
-    user_name = (
-        await get_username(current_user, dict(request.headers), auth.config) or "global"
-    )
+    user_name = access.username
     search = await DatabrowserSearch.validate_parameters(
-        server_config,
+        access.ctx,
         flavour=flavour,
         uniq_key="uri",
         start=start,
@@ -584,7 +570,7 @@ async def load_data(
                 },
             )
             or None,
-            username=await get_system_username(current_user),
+            username=await access.system_username(),
         ),
         status_code=status_code,
         media_type="text/plain",
@@ -603,7 +589,7 @@ async def load_data(
 )
 async def post_user_data(
     payload: Annotated[AddUserDataRequestBody, Body(...)],
-    current_user: TokenPayload = auth.required(),
+    access: Access = Depends(require(USERDATA)),
 ) -> Dict[str, str]:
     """Index your own metadata and make it searchable.
 
@@ -613,7 +599,7 @@ async def post_user_data(
     like `data-search` or `metadata-search` to search for the data you've
     indexed.
     """
-    search = DatabrowserSearch(server_config)
+    search = DatabrowserSearch(access.ctx)
     try:
         try:
             validated_user_metadata = await search._validate_user_metadata(
@@ -625,7 +611,7 @@ async def post_user_data(
                 detail=f"Invalid payload data: {error}",
             )
         status_msg = await search.add_user_metadata(
-            cast(str, current_user.preferred_username),
+            access.preferred_username,
             validated_user_metadata,
             facets=payload.facets,
         )
@@ -661,14 +647,12 @@ async def delete_user_data(
             }
         ],
     ),
-    current_user: TokenPayload = auth.required(),
+    access: Access = Depends(require(USERDATA)),
 ) -> Dict[str, str]:
     """This endpoint lets you delete metadata that has been indexed."""
-    search = DatabrowserSearch(server_config)
+    search = DatabrowserSearch(access.ctx)
     try:
-        await search.delete_user_metadata(
-            cast(str, current_user.preferred_username), payload
-        )
+        await search.delete_user_metadata(access.preferred_username, payload)
     except Exception as error:
         logger.exception("Failed to delete user data: %s", error)
         raise HTTPException(
@@ -697,7 +681,7 @@ async def delete_user_data(
 async def add_custom_flavour(
     flavour_def: FlavourDefinition,
     request: Request = Required,
-    current_user: TokenPayload = auth.required(),
+    access: Access = Depends(require(FLAVOURS)),
 ) -> Dict[str, str]:
     """Add a new custom flavour definition.
 
@@ -710,10 +694,8 @@ async def add_custom_flavour(
     specifying the flavour name, enabling customized facet naming for search
     results and metadata.
     """
-    user_name = (
-        await get_username(current_user, dict(request.headers), auth.config) or "global"
-    )
-    if flavour_def.is_global and not server_config.is_admin_user(current_user):
+    user_name = access.username
+    if flavour_def.is_global and not access.admin:
         logger.error(
             "Unauthorized attempt to create global flavour by user: %s",
             user_name,
@@ -721,7 +703,7 @@ async def add_custom_flavour(
         raise HTTPException(
             status_code=403, detail="Only admin users can create global flavours"
         )
-    flavour_instance = Flavour(config=server_config)
+    flavour_instance = Flavour(config=access.ctx)
     return await flavour_instance.add_flavour(user_name, flavour_def)
 
 
@@ -748,7 +730,7 @@ async def update_custom_flavour(
     ),
     flavour_def: FlavourUpdateDefinition = Body(...),
     request: Request = Required,
-    current_user: TokenPayload = auth.required(),
+    access: Access = Depends(require(FLAVOURS)),
 ) -> Dict[str, str]:
     """Update specific search keys in an existing custom flavour definition.
 
@@ -759,10 +741,8 @@ async def update_custom_flavour(
     while administrators can update both their own personal and all global
     flavours.
     """
-    user_name = (
-        await get_username(current_user, dict(request.headers), auth.config) or "global"
-    )
-    if flavour_def.is_global and not server_config.is_admin_user(current_user):
+    user_name = access.username
+    if flavour_def.is_global and not access.admin:
         logger.error(
             "Unauthorized attempt to update global flavour by user: %s",
             user_name,
@@ -770,7 +750,7 @@ async def update_custom_flavour(
         raise HTTPException(
             status_code=403, detail="Only admin users can update global flavours"
         )
-    flavour_instance = Flavour(config=server_config)
+    flavour_instance = Flavour(config=access.ctx)
     return await flavour_instance.update_flavour(user_name, flavour_name, flavour_def)
 
 
@@ -795,7 +775,7 @@ async def list_flavours(
         examples=["global"],
     ),
     request: Request = Required,
-    current_user: Optional[TokenPayload] = auth.optional(),
+    access: Access = Depends(read_access),
 ) -> FlavourListResponse:
     """Get available flavours for the current user.
 
@@ -808,10 +788,8 @@ async def list_flavours(
     For unauthenticated users, only global flavours are returned.
     """
 
-    user_name = (
-        await get_username(current_user, dict(request.headers), auth.config) or "global"
-    )
-    flavour = Flavour.validate_flavour_parameters(server_config, request)
+    user_name = access.username
+    flavour = Flavour.validate_flavour_parameters(access.ctx, request)
 
     all_flavours = await flavour.get_all_flavours(user_name, flavour_name, owner)
     return FlavourListResponse(total=len(all_flavours), flavours=all_flavours)
@@ -840,7 +818,7 @@ async def delete_custom_flavour(
         bool, Query(description="Whether the flavour is global (admin only)")
     ] = False,
     request: Request = Required,
-    current_user: TokenPayload = auth.required(),
+    access: Access = Depends(require(FLAVOURS)),
 ) -> FlavourDeleteResponse:
     """Delete a custom flavour definition.
 
@@ -854,10 +832,8 @@ async def delete_custom_flavour(
     deleted, it will no longer be available for use in databrowser searches
     and will be removed from the flavour listings.
     """
-    user_name = (
-        await get_username(current_user, dict(request.headers), auth.config) or "global"
-    )
-    if is_global and not server_config.is_admin_user(current_user):
+    user_name = access.username
+    if is_global and not access.admin:
         logger.error(
             "Unauthorized attempt to create global flavour by user: %s",
             user_name,
@@ -866,5 +842,5 @@ async def delete_custom_flavour(
             status_code=403, detail="Only admin users can create global flavours"
         )
 
-    flavour_instance = Flavour(config=server_config)
+    flavour_instance = Flavour(config=access.ctx)
     return await flavour_instance.delete_flavour(user_name, flavour_name, is_global)

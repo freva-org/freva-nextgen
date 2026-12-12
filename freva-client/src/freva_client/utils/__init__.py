@@ -18,41 +18,6 @@ from .logger import Logger
 logger: Logger = cast(Logger, logging.getLogger("freva-client"))
 
 
-def requires_authentication(
-    flavour: Optional[str],
-    zarr: bool = False,
-    databrowser_url: Optional[str] = None,
-) -> bool:
-    """Check if authentication is required.
-
-    Parameters
-    ----------
-    flavour : str or None
-        The data flavour to check.
-    zarr : bool, default: False
-        Whether the request is for zarr data.
-    databrowser_url : str or None
-        The URL of the databrowser to query for available flavours.
-        If None, the function will skip querying and assume authentication
-        is required for non-default flavours.
-    """
-    if zarr:
-        return True
-    if flavour in {"freva", "cmip6", "cmip5", "cordex", "user", None}:
-        return False
-    try:
-        response = requests.get(f"{databrowser_url}/flavours", timeout=30)
-        response.raise_for_status()
-        result = {"flavours": response.json().get("flavours", [])}
-        if "flavours" in result:
-            global_flavour_names = {f["flavour_name"] for f in result["flavours"]}
-            return flavour not in global_flavour_names
-    except Exception:
-        pass
-
-    return True
-
-
 class AuthConfig:
     """Create a configuration for authentication."""
 

@@ -48,10 +48,11 @@ dependencies = [
 "httpx",
 "xarray",
 "zarr",
-"py-oidc-auth[fastapi]>=2604.3.0",
+"py-oidc-auth[fastapi]>=2612.1.0",
 ]
 [project.scripts]
 freva-rest-server = "freva_rest.cli:cli"
+freva-rest-token = "freva_rest.tokens:main"
 [project.urls]
 Documentation = "https://freva-org.github.io/freva-nextgen"
 Issues = "https://github.com/freva-org/freva-nextgen/issues"

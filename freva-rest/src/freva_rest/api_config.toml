@@ -24,6 +24,18 @@ services = ["databrowser", "zarr-stream"]
 # "https://www.my-server.org". Leave this empty if no reverse proxy is used.
 proxy = ""
 
+# SHA-256 hashes of read-only service tokens. Every request needs a login;
+# a website that should be readable without one (e.g. a public data
+# portal) gets a service token that its web server adds to the requests.
+# Create a token and its hash with `freva-rest-token new`. Only for a
+# deployment without projects; projects have their own service_tokens.
+service_tokens = []
+
+# The longest API tokens may live, in days: users' tokens, and tokens with
+# the admin scope. Users create API tokens for scripts and batch jobs.
+token_max_days = 365
+admin_token_max_days = 30
+
 
 [solr]
 # Solr is used for indexing and querying metadata of multi-version datasets.
@@ -137,7 +149,12 @@ auth_ports = [53100, 53101, 53102, 53103, 53104, 53105]
 ### Set the name of the cookie session
 session_cookie_name = "freva-rest-cookie"
 
-### Admin token claims
+### Users with this role (in the token's roles claim) are admins of all
+### projects. Keycloak realm or client roles and Entra app roles both end
+### up in that claim.
+admin_role = "freva.admin"
+
+### Admin token claims (claim path -> regex), checked as well as admin_role.
 admin_token_claims = []
 
 ### The trusted issuers for token federation.

@@ -764,3 +764,93 @@ Follow these steps:
 This is the recommended approach for implementing a standards-compliant
 OAuth2 Authorization Code Flow as a Service Provider. A detailed example
 is given in the :ref:`auth_example` section.
+
+
+Projects, roles, scopes and tokens
+==================================
+
+Every endpoint needs a login or a token. Three kinds are accepted:
+
+- **Login tokens**, from one of the login flows above. A user may use a
+  project if the token's ``roles`` claim holds the project's role
+  (``freva.<project>`` unless configured otherwise). The roles are copied
+  from the identity provider's token at login: Keycloak realm and client
+  roles and groups, or Entra ID app roles. Users with the admin role
+  (``freva.admin``) may use every project. A deployment without projects
+  only needs a valid login.
+- **API tokens** (``frvt_...``) for scripts and batch jobs, made by a
+  logged-in user (see below). They act as that user, with the scopes chosen
+  when they were made, in the project they were made for.
+- **Service tokens** for websites that anyone may search through: either
+  ``frv_...`` tokens from the configuration, or API tokens of kind
+  ``service`` made by an admin. They can only search. The web server of the
+  website adds the token to the requests it forwards, e.g. with nginx:
+
+  .. code-block:: nginx
+
+     location /api/freva-nextgen/ {
+         proxy_set_header Host $host;
+         proxy_set_header Authorization "Bearer frv_...";
+         proxy_pass http://freva-rest:7777;
+     }
+
+  For a configured token, create it and its hash with
+  ``freva-rest-token new``. Only the hash goes into the freva-rest
+  configuration (``service_tokens`` of a project,
+  ``API_PROJECT_<ID>_SERVICE_TOKENS``, or ``API_SERVICE_TOKENS`` without
+  projects); the token itself only into the web server's.
+
+Each endpoint needs a **scope**: ``search`` (searches, STAC, intake,
+flavour listings), ``zarr`` (loading and streaming data), ``userdata``,
+``flavours``, ``plugins`` and ``admin`` (global flavours, other users'
+tokens). A login has every scope but ``admin``; admins have ``admin`` too.
+
+The project of a request is selected by its host name, so the web server
+in front of freva-rest must pass the original ``Host`` header on. A project
+may have its own OIDC client (``API_PROJECT_<ID>_OIDC_CLIENT_ID`` and
+``_OIDC_CLIENT_SECRET``); logins on its host then use that client.
+
+API tokens
+----------
+
+.. http:post:: /api/freva-nextgen/auth/v2/tokens
+
+   Create an API token for the project of this host. Needs a login, not a
+   token. The token is in the answer, and only there.
+
+   :<json string name: What the token is for.
+   :<json list scopes: What it may do; at most what you may do.
+   :<json int expires_in_days: Days until it expires, at most 365
+      (``token_max_days`` in ``[restAPI]`` of the config file, or
+      ``API_TOKEN_MAX_DAYS``), with the admin scope at most 30
+      (``admin_token_max_days``, ``API_ADMIN_TOKEN_MAX_DAYS``). Only admins
+      may leave it out, and never for tokens with the admin scope.
+   :<json string kind: ``user`` (default) or ``service`` (admins: a
+      search-only token for a website).
+   :statuscode 201: Created.
+   :statuscode 403: A token instead of a login, or no access.
+   :statuscode 422: The token breaks one of the rules above.
+
+.. http:get:: /api/freva-nextgen/auth/v2/tokens
+
+   Your tokens, without their secrets. Admins: ``?owner=<user>`` or
+   ``?all=true``.
+
+.. http:delete:: /api/freva-nextgen/auth/v2/tokens/(str:token_id)
+
+   Revoke one of your tokens; admins may revoke any. Other freva-rest
+   workers may still accept it for up to a minute.
+
+From the command line::
+
+    freva-client auth token create "batch jobs" -s search -s zarr --expires 90
+    freva-client auth token list
+    freva-client auth token revoke <id>
+
+``create`` keeps the token in ``~/.config/freva/api-tokens.json``
+(``--no-store`` to only print it), and later commands for that server use
+it instead of a login. Like an ssh key, the file must be yours and
+readable only by you (``chmod 600``); otherwise its tokens are ignored,
+with a warning, and commands log in instead. In batch jobs, set ``FREVA_TOKEN``
+instead. The same is available in Python from
+:py:mod:`freva_client.api_tokens`.

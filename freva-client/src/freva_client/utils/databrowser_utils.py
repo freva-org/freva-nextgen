@@ -191,13 +191,7 @@ class Config:
                 headers=self.auth_headers,
                 timeout=3,
             )
-            data = cast(Dict[str, Any], res.json())
-            if not self.auth_headers:
-                data["Note"] = (
-                    "Displaying only global flavours. "
-                    "Authenticate to see custom user flavours as well."
-                )
-            return data
+            return cast(Dict[str, Any], res.json())
         except requests.exceptions.ConnectionError:
             raise ValueError(f"Could not connect to {self.databrowser_url}") from None
 

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import cached_property
 from typing import (
+    TYPE_CHECKING,
     Any,
     Dict,
     Iterable,
@@ -15,7 +16,6 @@ from typing import (
 
 from fastapi import HTTPException, Request
 
-from freva_rest.config import ServerConfig
 from freva_rest.logger import logger
 
 from ..schema import (
@@ -26,6 +26,9 @@ from ..schema import (
     FlavourUpdateDefinition,
     validate_flavour_mapping,
 )
+
+if TYPE_CHECKING:  # pragma: no cover
+    from freva_rest.context import ProjectContext
 
 BUILTIN_FLAVOURS = ["freva", "cmip6", "cmip5", "cordex", "user"]
 
@@ -49,7 +52,7 @@ class Translator:
 
     flavour: str
     translate: bool = True
-    config: Optional["ServerConfig"] = None
+    config: Optional["ProjectContext"] = None
     flavours: tuple[FlavourType, ...] = (
         "freva",
         "cmip6",
@@ -269,7 +272,7 @@ class Translator:
 
 
 class Flavour:
-    def __init__(self, config: ServerConfig):
+    def __init__(self, config: "ProjectContext"):
         self._config = config
 
     allowed_flavour_query_params = {"flavour_name", "owner", "multi_version"}
@@ -643,7 +646,7 @@ class Flavour:
 
     @classmethod
     async def validate_and_get_flavour(
-        cls, config: ServerConfig, flavour: str, user_name: Optional[str] = None
+        cls, config: "ProjectContext", flavour: str, user_name: Optional[str] = None
     ) -> Translator:
         """Validate flavour exists and return configured translator."""
         temp_flavour = Flavour(config)
@@ -707,13 +710,13 @@ class Flavour:
 
     @classmethod
     def validate_flavour_parameters(
-        cls, config: ServerConfig, request: Request, **params: Any
+        cls, config: "ProjectContext", request: Request, **params: Any
     ) -> "Flavour":
         """Validate flavour query parameters and return Solr instance.
 
         Parameters
         ----------
-        config: ServerConfig
+        config: ProjectContext
             Server configuration instance
         request: Request
             The FastAPI request object containing query parameters

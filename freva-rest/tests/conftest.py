@@ -20,9 +20,10 @@ import sys
 import threading
 import time
 import types
+from contextlib import contextmanager
 from getpass import getuser
 from pathlib import Path
-from typing import Dict, Iterator
+from typing import Any, Dict, Iterator, Sequence
 from unittest import mock
 from unittest.mock import AsyncMock
 
@@ -38,6 +39,11 @@ from freva_rest.databrowser_api.mock import read_data
 from freva_rest.logger import reset_loggers
 
 API_PREFIX = "/api/freva-nextgen"
+SERVICE_TOKEN = "frv_test-service-token"
+"""Read-only service token of the test deployment (its hash is in the
+pytest environment, API_SERVICE_TOKENS). Every request needs a login, the
+tests send this token unless they send an Authorization header of their
+own; ``{"Authorization": None}`` sends none at all."""
 SERVER_START_TIMEOUT = 60.0
 
 
@@ -83,7 +89,7 @@ def _run_server(port: int) -> None:
         "freva_rest.databrowser_api.endpoints.DatabrowserSearch.batch_size", 3
     ):
         with mock.patch(
-            "freva_rest.databrowser_api.endpoints.server_config.proxy",
+            "freva_rest.rest.server_config.proxy",
             f"http://localhost:{port}",
         ):
             reset_solr()
@@ -127,6 +133,25 @@ def start_server() -> str:
     return url
 
 
+@contextmanager
+def default_auth(base_url: str) -> Iterator[None]:
+    """Add the service token to requests to ``base_url`` that carry no
+    Authorization header, the way a web server does for a public site."""
+    original = requests.Session.request
+
+    def request(
+        self: requests.Session, method: str, url: str, *args: Any, **kwargs: Any
+    ) -> requests.Response:
+        headers = dict(kwargs.get("headers") or {})
+        if str(url).startswith(base_url) and "Authorization" not in headers:
+            headers["Authorization"] = f"Bearer {SERVICE_TOKEN}"
+            kwargs["headers"] = headers
+        return original(self, method, url, *args, **kwargs)
+
+    with mock.patch.object(requests.Session, "request", request):
+        yield
+
+
 def server_env() -> Dict[str, str]:
     """The environment the server runs with: the REDIS_* aliases of API_REDIS_*."""
     env = os.environ.copy()
@@ -150,7 +175,9 @@ def test_server() -> Iterator[str]:
                 }
             ),
         ):
-            yield start_server()
+            url = start_server()
+            with default_auth(url.removesuffix(API_PREFIX)):
+                yield url
 
 
 @pytest.fixture(scope="module")
@@ -177,7 +204,7 @@ def flavour_server(test_server: str) -> Iterator[str]:
             col.insert_many(original_docs)
 
 
-def mint_token(username: str, admin: bool = False) -> Token:
+def mint_token(username: str, admin: bool = False, roles: Sequence[str] = ()) -> Token:
     """Mint a token with the server's own broker key, as the server would.
 
     With broker_mode the server only accepts its own RS256 JWTs, so tests
@@ -187,11 +214,11 @@ def mint_token(username: str, admin: bool = False) -> Token:
     from freva_rest.auth import auth as oidc_auth
 
     broker = asyncio.run(oidc_auth._ensure_broker_ready())
-    roles = ["admin"] if admin else ["offline_access"]
+    base = ["admin"] if admin else ["offline_access"]
     jwt, _ = broker.mint(
         sub=username,
         email=f"{username}@dkrz.de",
-        roles=roles,
+        roles=[*base, *roles],
         preferred_username=username,
     )
     now = int(datetime.datetime.now(datetime.timezone.utc).timestamp())

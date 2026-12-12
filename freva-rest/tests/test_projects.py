@@ -12,6 +12,7 @@ from freva_rest.projects import (
     MongoCollections,
     ProjectConfigError,
     ProjectFile,
+    Registry,
     UnknownHost,
     build_registry,
     load_registry,
@@ -20,6 +21,21 @@ from freva_rest.projects import (
     project_names,
     shared_collections,
     validate_id,
+)
+from freva_rest.projects.access import (
+    ADMIN,
+    SEARCH,
+    USER_SCOPES,
+    USERDATA,
+    Principal,
+    hash_token,
+    is_admin,
+    is_member,
+    is_service_token,
+    login_scopes,
+    may,
+    new_service_token,
+    service_principal,
 )
 from freva_rest.projects.load import read_project_files
 
@@ -31,6 +47,9 @@ DEFAULTS = Defaults(
     mongo_user="mongo",
     mongo_password="secret",
 )
+HASH = hash_token("frv_one")
+HASH2 = hash_token("frv_two")
+
 MULTI = {
     "API_PROJECTS": "xces,nukleus",
     "API_HOST_PATTERN": "{project}.freva.dkrz.de",
@@ -115,7 +134,8 @@ class TestSingleProject:
         assert project.names.collections == Collections("files", "latest")
         assert project.names.mongo_db == "search_stats"
         assert project.names.web_db is None
-        assert project.members is None
+        assert project.role is None
+        assert project.url == ""
         assert project.services == ("databrowser",)
         assert project.search.url == "http://solr:8983"
         assert project.mongo.user == "mongo"
@@ -142,8 +162,9 @@ class TestFromEnvironment:
         assert xces.id == "xces"
         assert xces.name == "xces"
         assert xces.hosts == ("xces.freva.dkrz.de",)
-        assert xces.members == "/freva/xces"
-        assert xces.admins == "/freva/xces/admin"
+        assert xces.role == "freva.xces"
+        assert xces.url == "https://xces.freva.dkrz.de"
+        assert xces.service_tokens == ()
         assert xces.services == ("databrowser",)
         assert xces.search.backend == "solr"
         assert xces.search.url == "http://solr:8983"
@@ -163,12 +184,12 @@ class TestFromEnvironment:
     def test_global_settings(self) -> None:
         env = {
             **MULTI,
-            "API_MEMBERS_PATTERN": "/groups/{project}",
+            "API_ROLE_PATTERN": "freva-{project}-user",
             "API_SEARCH_BACKEND": "elastic",
             "API_SEARCH_URL": "http://es:9200",
         }
         xces = build_registry(env, {}, DEFAULTS).get("xces")
-        assert xces.members == "/groups/xces"
+        assert xces.role == "freva-xces-user"
         assert xces.services == DEFAULTS.services  # API_SERVICES, via defaults
         assert xces.search.backend == "elastic"
         assert xces.search.url == "http://es:9200"
@@ -178,8 +199,9 @@ class TestFromEnvironment:
             **MULTI,
             "API_PROJECT_XCES_NAME": "XCES",
             "API_PROJECT_XCES_HOSTS": "xces.freva.dkrz.de, XCES.dkrz.de",
-            "API_PROJECT_XCES_MEMBERS": "/freva/x",
-            "API_PROJECT_XCES_ADMINS": "/freva/x/boss",
+            "API_PROJECT_XCES_ROLE": "x-users",
+            "API_PROJECT_XCES_URL": "https://xces.dkrz.de/",
+            "API_PROJECT_XCES_SERVICE_TOKENS": f"{HASH}, {HASH2}",
             "API_PROJECT_XCES_SERVICES": "",
             "API_PROJECT_XCES_SEARCH_BACKEND": "solr",
             "API_PROJECT_XCES_SEARCH_URL": "http://other:8983",
@@ -191,8 +213,9 @@ class TestFromEnvironment:
         assert xces.name == "XCES"
         assert xces.hosts == ("xces.freva.dkrz.de", "xces.dkrz.de")
         assert registry.by_host("xces.dkrz.de") is xces
-        assert xces.members == "/freva/x"
-        assert xces.admins == "/freva/x/boss"
+        assert xces.role == "x-users"
+        assert xces.url == "https://xces.dkrz.de"
+        assert xces.service_tokens == (HASH, HASH2)
         assert xces.services == ()  # set, but empty: no services
         assert xces.search.url == "http://other:8983"
         assert xces.mongo.user == "freva_xces"
@@ -223,11 +246,12 @@ class TestFromFiles:
     def test_file_only_project(self) -> None:
         files = {
             "xces": pfile(
-                """
+                f"""
                 id = "xces"
                 name = "XCES"
                 hosts = ["xces.dkrz.de"]
-                members = "/freva/xces"
+                role = "xces-members"
+                service_tokens = ["{HASH}"]
                 services = ["databrowser", "history"]
                 [search]
                 url = "http://solr-a:8983"
@@ -242,6 +266,8 @@ class TestFromFiles:
         assert xces.services == ("databrowser", "history")
         assert xces.search.url == "http://solr-a:8983"
         assert xces.mongo.user == "freva_xces"
+        assert xces.role == "xces-members"
+        assert xces.service_tokens == (HASH,)
 
     def test_environment_wins_over_file(self) -> None:
         files = {"xces": pfile('hosts = ["a.dkrz.de"]\nname = "From file"')}
@@ -311,11 +337,11 @@ class TestValidation:
             {
                 "API_PROJECTS": "xces",
                 "API_HOST_PATTERN": "freva.dkrz.de",
-                "API_MEMBERS_PATTERN": "/freva",
+                "API_ROLE_PATTERN": "freva",
             }
         )
         assert "API_HOST_PATTERN: must contain {project}" in text
-        assert "API_MEMBERS_PATTERN: must contain {project}" in text
+        assert "API_ROLE_PATTERN: must contain {project}" in text
 
     def test_host_claimed_twice(self) -> None:
         env = {
@@ -378,3 +404,127 @@ class TestValidation:
             error = exc
         assert error is not None
         assert len(error.problems) == 3
+
+
+class TestServiceTokenConfig:
+    def test_single_project_tokens(self) -> None:
+        defaults = Defaults(service_tokens=(HASH,), url="https://freva.example.org")
+        project = build_registry({}, {}, defaults).by_host("x")
+        assert project.service_tokens == (HASH,)
+        assert project.url == "https://freva.example.org"
+
+    def test_a_token_instead_of_its_hash(self) -> None:
+        text = problems_of({**MULTI, "API_PROJECT_XCES_SERVICE_TOKENS": "frv_secret"})
+        assert "a service token is configured, not its hash" in text
+        assert "frv_secret" not in text
+
+    def test_not_a_hash(self) -> None:
+        text = problems_of({**MULTI, "API_PROJECT_XCES_SERVICE_TOKENS": "abc"})
+        assert "'abc' is not a SHA-256 hex digest" in text
+        with pytest.raises(ProjectConfigError, match="not a SHA-256"):
+            build_registry({}, {}, Defaults(service_tokens=("abc",)))
+
+    def test_global_tokens_need_single_project_mode(self) -> None:
+        with pytest.raises(ProjectConfigError, match="API_SERVICE_TOKENS: only"):
+            build_registry(MULTI, {}, Defaults(service_tokens=(HASH,)))
+
+    def test_bad_role_and_url(self) -> None:
+        text = problems_of(
+            {
+                **MULTI,
+                "API_PROJECT_XCES_ROLE": " ",
+                "API_PROJECT_XCES_URL": "xces.dkrz.de",
+            }
+        )
+        assert "project 'xces' has an empty role" in text
+        assert "url 'xces.dkrz.de' is not an http(s) URL" in text
+
+
+class TestAccess:
+    def registry(self) -> Registry:
+        env = {**MULTI, "API_PROJECT_XCES_SERVICE_TOKENS": HASH}
+        return build_registry(env, {}, DEFAULTS)
+
+    def test_tokens(self) -> None:
+        token = new_service_token()
+        assert is_service_token(token)
+        assert not is_service_token("eyJhbGciOi.x.y")
+        assert hash_token(token) != hash_token(new_service_token())
+        assert len(hash_token(token)) == 64
+
+    def test_service_principal(self) -> None:
+        registry = self.registry()
+        xces, nukleus = registry.get("xces"), registry.get("nukleus")
+        principal = service_principal(xces, "frv_one")
+        assert principal is not None
+        assert principal.name == "service:xces" and principal.service
+        assert principal.scopes == {SEARCH} and not principal.admin
+        assert service_principal(xces, "frv_two") is None
+        assert service_principal(nukleus, "frv_one") is None
+        assert may(principal, xces, SEARCH)
+        assert not may(principal, xces, USERDATA)
+        assert not may(principal, nukleus, SEARCH)
+
+    def test_users(self) -> None:
+        registry = self.registry()
+        xces = registry.get("xces")
+        member = Principal(
+            "jane", frozenset({"freva.xces", "offline_access"}), scopes=USER_SCOPES
+        )
+        other = Principal("joe", frozenset({"freva.nukleus"}), scopes=USER_SCOPES)
+        roles = frozenset({"freva.admin"})
+        assert is_admin(roles, "freva.admin") and not is_admin(roles, "")
+        admin = Principal("boss", roles, scopes=login_scopes(True))
+        assert admin.admin and ADMIN not in login_scopes(False)
+        assert may(member, xces, USERDATA)
+        assert not is_member(other, xces) and not may(other, xces, SEARCH)
+        assert may(admin, xces, ADMIN)
+
+    def test_bound_tokens(self) -> None:
+        registry = self.registry()
+        xces, nukleus = registry.get("xces"), registry.get("nukleus")
+        token = Principal(
+            "jane",
+            frozenset({"freva.xces", "freva.nukleus"}),
+            scopes=frozenset({SEARCH}),
+            project="xces",
+        )
+        assert may(token, xces, SEARCH)
+        assert not may(token, nukleus, SEARCH)
+        assert not may(token, xces, USERDATA)
+        lost_role = Principal("jane", scopes=frozenset({SEARCH}), project="xces")
+        assert not may(lost_role, xces, SEARCH)
+
+    def test_single_project_needs_only_a_login(self) -> None:
+        project = build_registry({}, {}, DEFAULTS).by_host("x")
+        assert may(Principal("anyone", scopes=USER_SCOPES), project, USERDATA)
+
+
+class TestOidcClients:
+    def test_env_and_file(self) -> None:
+        files = {
+            "nukleus": pfile(
+                'hosts = ["nukleus.dkrz.de"]\n[oidc]\nclient_id = "freva-nukleus"'
+            )
+        }
+        env = {
+            **MULTI,
+            "API_PROJECT_XCES_OIDC_CLIENT_ID": "freva-xces",
+            "API_PROJECT_XCES_OIDC_CLIENT_SECRET": "s3cret",
+        }
+        registry = build_registry(env, files, DEFAULTS)
+        xces = registry.get("xces")
+        assert xces.oidc is not None and xces.oidc.client_id == "freva-xces"
+        assert xces.oidc.client_secret == "s3cret"
+        assert "s3cret" not in repr(xces)
+        nukleus = registry.get("nukleus").oidc
+        assert nukleus is not None and nukleus.client_secret == ""
+
+    def test_problems(self) -> None:
+        text = problems_of({**MULTI, "API_PROJECT_XCES_OIDC_CLIENT_SECRET": "s"})
+        assert "OIDC_CLIENT_SECRET: set without a client id" in text
+        text = problems_of(
+            MULTI,
+            {"nukleus": pfile('[oidc]\nclient_id = "x"\nclient_secret = "s"')},
+        )
+        assert "[oidc] client_secret is not allowed in a file" in text

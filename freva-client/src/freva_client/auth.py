@@ -4,6 +4,7 @@ from typing import Literal, Optional, Sequence, Union
 
 from py_oidc_auth_client import Token
 
+from .api_tokens import as_token, stored_token
 from .utils import AuthConfig
 
 LoginFlowName = Literal["auto", "device", "code"]
@@ -19,6 +20,7 @@ def authenticate(
     timeout: Optional[int] = 30,
     scopes: Optional[Union[str, Sequence[str]]] = None,
     flow: LoginFlowName = "auto",
+    api_token: bool = True,
 ) -> Token:
     """Authenticate to the host.
 
@@ -42,6 +44,10 @@ def authenticate(
     flow: str, default: auto
         ``auto`` logs in with the device flow, or with the code flow where
         the server has no device flow.  ``device`` and ``code`` force one.
+    api_token: bool, default: True
+        Use an API token instead of a login if there is one: ``FREVA_TOKEN``
+        or the one stored for the server (see :mod:`freva_client.api_tokens`).
+        Not with ``token_file``, ``force``, ``scopes`` or a ``flow``.
 
     Returns
     -------
@@ -82,6 +88,10 @@ def authenticate(
         )
 
     cfg = Config(host)
+    if api_token and not (token_file or force or scopes) and flow == "auto":
+        stored = stored_token(cfg.api_url)
+        if stored:
+            return as_token(stored)
     if token_file:
         auth = AuthConfig.from_token_file(cfg.api_url, token_file)
     else:

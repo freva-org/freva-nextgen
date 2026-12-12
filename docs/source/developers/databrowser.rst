@@ -1,5 +1,12 @@
 Databrowser Rest API
 ====================
+
+.. note::
+
+   Every request needs an ``Authorization: Bearer <token>`` header: the
+   access token of a login (see :doc:`auth`) or a service token. The
+   examples below leave it out for brevity.
+
 The Freva Databrowser REST API is a powerful tool that enables you to search
 for climate and environmental datasets seamlessly in various programming
 languages. By generating RESTful requests, you can effortlessly access

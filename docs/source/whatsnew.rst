@@ -14,9 +14,37 @@ Added
   ``authenticate(flow=...)`` choose the login flow; ``auto`` uses the
   device flow, or the code flow where the server has none.
 
+- One freva-rest can serve several projects, selected by the request's host
+  name: ``API_PROJECTS``, ``API_PROJECTS_DIR`` and ``API_PROJECT_<ID>_*``.
+  Each project has its own search index, Mongo database (search statistics,
+  user data) and public URL; flavours are shared by the deployment.
+- Project access by role: the token's ``roles`` claim must hold the
+  project's role (default ``freva.<project>``, ``API_ROLE_PATTERN``).
+  Users with ``API_ADMIN_ROLE`` (default ``freva.admin``) are admins of
+  every project.
+- Read-only service tokens for public websites, configured as hashes
+  (``API_SERVICE_TOKENS``, ``API_PROJECT_<ID>_SERVICE_TOKENS``). Create
+  them with ``freva-rest-token new``.
+- API tokens (``frvt_...``) with scopes (``search``, ``zarr``,
+  ``userdata``, ``flavours``, ``plugins``, ``admin``) and an expiry:
+  ``/api/freva-nextgen/auth/v2/tokens`` and
+  ``freva-client auth token create|list|revoke``. The client uses a stored
+  token, or ``FREVA_TOKEN``, instead of a login. Admins can make service
+  tokens for websites.
+- A project can have its own OIDC client (``API_PROJECT_<ID>_OIDC_CLIENT_ID``).
+- The search backend is configurable (``API_SEARCH_BACKEND``): ``solr``
+  (default) or ``memory`` (tests).
+
 Changed
 """""""
-- freva-client needs ``py-oidc-auth-client>=2611.0.0``.
+- freva-client needs ``py-oidc-auth-client>=2611.0.0``, freva-rest
+  ``py-oidc-auth>=2612.1.0``.
+- ``freva-client auth`` is a command group now: ``freva-client auth``
+  still logs in, ``freva-client auth token ...`` manages API tokens.
+- **Every freva-rest endpoint needs a login** (an OIDC token or a service
+  token), searches and the STAC API included. ``freva-client`` logs in
+  before every request.
+- freva-rest needs Python 3.12 or newer.
 
 Fixed
 """""

@@ -25,7 +25,8 @@ import yaml
 from py_oidc_auth_client import Token, authenticate
 from rich import print as pprint
 
-from .utils import do_request, logger, requires_authentication
+from .api_tokens import as_token, stored_token
+from .utils import do_request, logger
 from .utils.databrowser_utils import Config, UserDataHandler
 from .utils.lazy import intake, intake_esm, pd, xr
 from .utils.types import ZarrOptions, ZarrOptionsDict
@@ -761,11 +762,18 @@ class databrowser:
         """
 
         token: Optional[Token] = None
-        if self._cfg._auth_cfg.token_strategy in ("refresh_token", "use_token"):
+        stored = stored_token(self._cfg.api_url)
+        if stored or self._cfg._auth_cfg.token_strategy in (
+            "refresh_token",
+            "use_token",
+        ):
             token = self._authenticate()
         return token
 
     def _authenticate(self) -> Token:
+        stored = stored_token(self._cfg.api_url)
+        if stored:  # FREVA_TOKEN, or the API token stored for this server
+            return as_token(stored)
         return authenticate(
             self._cfg._auth_cfg.config.host,
             redirect_ports=self._cfg._auth_cfg.config.redirect_ports,
@@ -1287,9 +1295,6 @@ class databrowser:
             print(databrowser.overview())
         """
         overview = Config(host).overview.copy()
-        note = overview.pop("Note", None)
-        if note:
-            overview["Note"] = note
         overview["Available search flavours"] = overview.pop("flavours")
         overview["Search attributes by flavour"] = overview.pop("attributes")
         res: str = yaml.safe_dump(overview, sort_keys=False)
@@ -1612,23 +1617,11 @@ class databrowser:
                 msg = result.json().get("status", "Flavour deleted successfully")
                 pprint(f"[b][green] {msg} [/green][/b]")
         elif action == "list":
-            headers = cast(Dict[str, str], this._cfg.auth_headers)
             flavours: List[Dict[str, Any]] = []
-            result = this._request(
-                "GET", f"{cfg.databrowser_url}/flavours", headers=headers
-            )
+            result = this._request("GET", f"{cfg.databrowser_url}/flavours")
             if result is not None:
                 flavours = result.json().get("flavours", [])
-            result_data: Dict[str, Any] = {
-                "flavours": flavours,
-            }
-            if not headers:
-                result_data["Note"] = (
-                    "Displaying only global flavours. "
-                    "Authenticate to see custom user flavours as well."
-                )
-
-            return result_data
+            return {"flavours": flavours}
         return None
 
     def _request(
@@ -1642,12 +1635,8 @@ class databrowser:
         self._cfg.validate_server
         params = kwargs.pop("params", {})
         kwargs.setdefault("headers", {})
-        if (
-            requires_authentication(
-                self._flavour, self._stream_zarr, self._cfg.databrowser_url
-            )
-            and "Authorization" not in kwargs["headers"]
-        ):
+        # every request needs a login
+        if "Authorization" not in kwargs["headers"]:
             token = self._authenticate()
             kwargs["headers"]["Authorization"] = f"Bearer {token['access_token']}"
 

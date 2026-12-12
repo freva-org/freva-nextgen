@@ -1,6 +1,13 @@
 STAC API
 ========
 
+.. note::
+
+   Every request needs an ``Authorization: Bearer <token>`` header: the
+   access token of a login (see :doc:`auth`) or a service token. The
+   examples below leave it out for brevity.
+
+
 The Freva STAC (SpatioTemporal Asset Catalog) API provides a standardized way to access climate datasets following the STAC specification. STAC is an open standard for geospatial data cataloguing, enabling consistent discovery and access of climate datasets, satellite imagery and spatiotemporal data.
 
 The STAC API allows you to:

@@ -6,6 +6,7 @@ import json
 from datetime import datetime
 from textwrap import dedent
 from typing import (
+    TYPE_CHECKING,
     Any,
     AsyncIterator,
     Dict,
@@ -20,7 +21,6 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from fastapi import Request
 
-from freva_rest.config import ServerConfig
 from freva_rest.logger import logger
 from freva_rest.utils.stac_assets import (
     STATIC_COLLECTION_ASSETS,
@@ -38,6 +38,9 @@ from freva_rest.utils.stac_utils import (
 from .core import DatabrowserSearch
 from .schema import FlavourType
 from .services import Translator
+
+if TYPE_CHECKING:  # pragma: no cover
+    from freva_rest.context import ProjectContext
 
 
 class ZipStream(io.RawIOBase):
@@ -86,7 +89,7 @@ class STAC(DatabrowserSearch):
 
     def __init__(
         self,
-        config: ServerConfig,
+        config: "ProjectContext",
         *,
         uniq_key: Literal["file", "uri"] = "file",
         flavour: Union[FlavourType, str] = "freva",

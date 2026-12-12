@@ -3,6 +3,7 @@ import json
 import sys
 from dataclasses import replace
 from typing import (
+    TYPE_CHECKING,
     Any,
     AsyncGenerator,
     Dict,
@@ -19,7 +20,6 @@ from urllib.parse import urlencode
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 
-from freva_rest.config import ServerConfig
 from freva_rest.logger import logger
 from freva_rest.search import (
     FIRST_PAGE,
@@ -61,6 +61,9 @@ from .schema import (
     STACProvider,
 )
 
+if TYPE_CHECKING:  # pragma: no cover
+    from freva_rest.context import ProjectContext
+
 # Ordered hierarchy of facets that may define a STAC collection level,
 # coarsest first.
 COLLECTION_AXIS_HIERARCHY: Final[Tuple[str, ...]] = (
@@ -96,7 +99,7 @@ class STACAPI:
 
     def __init__(
         self,
-        config: ServerConfig,
+        config: "ProjectContext",
         *,
         limit: int = 12,
         token: Optional[str] = None,
@@ -277,7 +280,7 @@ class STACAPI:
     @classmethod
     async def validate_parameters(
         cls,
-        config: ServerConfig,
+        config: "ProjectContext",
         *,
         limit: int = 12,
         token: Optional[str] = None,
@@ -293,7 +296,7 @@ class STACAPI:
         Validate the parameters for the STAC API.
         Parameters
         ----------
-        config : ServerConfig
+        config : ProjectContext
             Server configuration object.
         limit : int, optional
             Limit for the number of items to return.

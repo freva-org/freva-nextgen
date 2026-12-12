@@ -96,6 +96,7 @@ async def refresh_extended_search_cache_periodically(
     interval_seconds: int,
 ) -> None:
     """Refresh the extended-search cache until shutdown is requested."""
+    from .context import projects
     from .databrowser_api.core import DatabrowserSearch
 
     while not stop_event.is_set():
@@ -103,10 +104,11 @@ async def refresh_extended_search_cache_periodically(
             with QuietedLoggers.floor(
                 "httpx", "httpcore", "freva-rest", level=logging.WARNING
             ):
-                for key in ("file", "uri"):
-                    await DatabrowserSearch.refresh_extended_search_cache(
-                        uniq_key=key, max_results=100
-                    )
+                for ctx in projects():
+                    for key in ("file", "uri"):
+                        await DatabrowserSearch.refresh_extended_search_cache(
+                            ctx, uniq_key=key, max_results=100
+                        )
         except asyncio.CancelledError:  # pragma: no cover
             raise  # pragma: no cover
         except Exception as error:
@@ -133,6 +135,9 @@ async def create_mongo_index() -> None:
                 [("expires_at", 1)],
                 expireAfterSeconds=0,
             )
+            from .context import token_store
+
+            await token_store().create_indexes()
             return
         except Exception as error:  # pragma: no cover
             logger.warning("MongoDB not ready: %s", error)  # pragma: no cover
@@ -145,6 +150,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     Things before yield are executed on startup. Things after on teardown.
     """
+    from .context import registry
+
+    registry()  # an invalid project configuration stops the server here
     cache_stop_event = asyncio.Event()
     cache_refresh_task = asyncio.create_task(
         refresh_extended_search_cache_periodically(

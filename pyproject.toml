@@ -31,6 +31,8 @@ env = [
     "API_REDIS_USER=redis",
     "API_REDIS_PASSWORD=secret",
     "API_SERVICES=zarr-stream,databrowser,stacapi",
+    # the hash of SERVICE_TOKEN in freva-rest/tests/conftest.py
+    "API_SERVICE_TOKENS=ca7ddb61b4e71e9a4000fcc21d1b6fd48300fdcdf2ba2b38da107a3356b0a9be",
     "API_OIDC_TOKEN_CLAIMS=offline_access",
     "API_CONFIG={PWD}/freva-rest/src/freva_rest/api_config.toml",
     "JUPYTER_PLATFORM_DIRS=1",

@@ -22,12 +22,12 @@ def test_missing_oidc_server(test_server: str, mocker: MockerFixture) -> None:
 
     for url in ("", "http://example.org/foo", "http://muhah.zupap"):
         mocker.patch.object(oidc_auth.config, "discovery_url", url)
-        # optional auth endpoint - still return 200
+        # every endpoint needs a valid login, there is no anonymous fallback
         res2 = requests.get(
             f"{test_server}/databrowser/extended-search/cmip6/uri",
             headers={"Authorization": "Bearer foo"},
         )
-        assert res2.status_code == 200
+        assert res2.status_code == 401
         res3 = requests.get(f"{test_server}/auth/v2/.well-known/openid-configuration")
         assert res3.status_code == 503
 

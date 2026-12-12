@@ -26,7 +26,6 @@ from freva_client import authenticate, databrowser
 from freva_client.utils import (
     exception_handler,
     logger,
-    requires_authentication,
 )
 from freva_client.utils.types import ZarrOptionsDict
 
@@ -265,8 +264,7 @@ def metadata_search(
     """
     logger.set_verbosity(verbose)
     logger.debug("Search the databrowser")
-    if requires_authentication(flavour=flavour, databrowser_url=host):
-        authenticate(host=host, token_file=token_file)
+    authenticate(host=host, token_file=token_file)
     result = databrowser.metadata_search(
         *(facets or []),
         time=time or "",
@@ -514,10 +512,7 @@ def data_search(
         **(parse_cli_args(search_keys or [])),
     )
     aggregate = Aggregate[aggregate] if aggregate else None
-    if aggregate is not None or requires_authentication(
-        flavour=flavour, zarr=zarr, databrowser_url=host
-    ):
-        authenticate(host=host, token_file=token_file)
+    authenticate(host=host, token_file=token_file)
     if aggregate is not None:
         res = result.aggregate(
             aggregate.value,
@@ -677,8 +672,7 @@ def intake_catalogue(
         zarr_options={"public": public, "ttl_seconds": ttl_seconds},
         **(parse_cli_args(search_keys or [])),
     )
-    if requires_authentication(flavour=flavour, zarr=zarr, databrowser_url=host):
-        authenticate(host=host, token_file=token_file)
+    authenticate(host=host, token_file=token_file)
     with NamedTemporaryFile(suffix=".json") as temp_f:
         result._create_intake_catalogue_file(str(filename or temp_f.name))
         if not filename:
@@ -824,8 +818,7 @@ def stac_catalogue(
         zarr_options={},
         **(parse_cli_args(search_keys or [])),
     )
-    if requires_authentication(flavour=flavour, databrowser_url=host):
-        authenticate(host=host, token_file=token_file)
+    authenticate(host=host, token_file=token_file)
     print(result.stac_catalogue(filename=filename))
 
 
@@ -959,8 +952,7 @@ def count_values(
         bbox or search_kws.pop("bbox", None),
     )
     facets = facets or []
-    if requires_authentication(flavour=flavour, databrowser_url=host):
-        authenticate(host=host, token_file=token_file)
+    authenticate(host=host, token_file=token_file)
     if detail:
         result = databrowser.count_values(
             *facets,

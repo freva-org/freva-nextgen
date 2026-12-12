@@ -30,6 +30,14 @@ class MongoSettings:
 
 
 @dataclass(frozen=True)
+class OidcClient:
+    """The OIDC client a project logs in with."""
+
+    client_id: str
+    client_secret: str = field(default="", repr=False)
+
+
+@dataclass(frozen=True)
 class Project:
     """One project (tenant) served by this freva-rest."""
 
@@ -39,16 +47,26 @@ class Project:
     hosts: Tuple[str, ...]
     """Normalised host names that select this project."""
 
-    members: Optional[str]
-    """Keycloak group whose members may use the project; ``None``: anyone
-    who can log in (single-project mode, as before projects existed)."""
+    role: Optional[str]
+    """The role (OIDC ``roles`` claim) a user needs to use the project;
+    ``None``: anyone who can log in (single-project mode)."""
 
-    admins: Optional[str]
+    url: str
+    """Public base URL of the project, for the links the API hands out;
+    empty: the deployment's ``API_PROXY``."""
+
     services: Tuple[str, ...]
     search: SearchSettings
     mongo: MongoSettings
     shared: Tuple[str, ...] = ()
     """Names of the shared collections this project searches."""
+
+    service_tokens: Tuple[str, ...] = ()
+    """SHA-256 hashes (hex) of the read-only service tokens of the project,
+    e.g. the one a public website's web server adds to its requests."""
+
+    oidc: Optional[OidcClient] = None
+    """The project's own OIDC client; ``None``: the deployment's client."""
 
     any_host: bool = False
     """Single-project mode: the project answers on every host."""

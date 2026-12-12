@@ -3,10 +3,12 @@
 import asyncio
 from datetime import datetime
 from functools import wraps
-from typing import Any, Awaitable, Callable, Coroutine, Dict, Optional
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, Coroutine, Dict, Optional
 
-from freva_rest.config import ServerConfig
 from freva_rest.logger import logger
+
+if TYPE_CHECKING:  # pragma: no cover
+    from freva_rest.context import ProjectContext
 
 
 def ensure_future(
@@ -34,7 +36,7 @@ def ensure_future(
 
 @ensure_future
 async def store_api_statistics(
-    config: ServerConfig,
+    config: "ProjectContext",
     num_results: int,
     status: int,
     api_type: str,
@@ -46,7 +48,7 @@ async def store_api_statistics(
 
     Parameters
     ----------
-    config: ServerConfig
+    config: ProjectContext
         Server configuration instance
     num_results: int
         Number of results returned

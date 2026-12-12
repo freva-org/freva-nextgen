@@ -5,14 +5,15 @@ import inspect
 import json
 from typing import Any, Callable, List, Optional
 
-from fastapi import Body, HTTPException, Query, Request
+from fastapi import Body, Depends, HTTPException, Query, Request
 from fastapi.responses import (
     JSONResponse,
     PlainTextResponse,
     StreamingResponse,
 )
 
-from freva_rest.rest import app, server_config
+from freva_rest.context import Access, read_access
+from freva_rest.rest import app
 
 from .core import STACAPI
 from .schema import (
@@ -81,6 +82,7 @@ def stac_route(
 async def landing_page(
     axis: Optional[str] = None,
     visible_collections: Optional[List[str]] = VISIBLE_COLLECTIONS_QUERY,
+    access: Access = Depends(read_access),
 ) -> JSONResponse:
     """STAC API landing page declaration.
 
@@ -91,7 +93,7 @@ async def landing_page(
     explore the available collections and items in the STAC API.
     """
     stac_instance = STACAPI(
-        server_config,
+        access.ctx,
         collection_axis=axis,
         visible_collections=parse_visible(visible_collections),
         axis_in_path=axis is not None,
@@ -112,6 +114,7 @@ async def landing_page(
 async def conformance(
     axis: Optional[str] = None,
     visible_collections: Optional[List[str]] = VISIBLE_COLLECTIONS_QUERY,
+    access: Access = Depends(read_access),
 ) -> JSONResponse:
     """STAC API conformance declaration.
 
@@ -134,6 +137,7 @@ async def conformance(
 async def collections(
     axis: Optional[str] = None,
     visible_collections: Optional[List[str]] = VISIBLE_COLLECTIONS_QUERY,
+    access: Access = Depends(read_access),
 ) -> StreamingResponse:
     """List all collections in the STAC API.
 
@@ -143,7 +147,7 @@ async def collections(
     and temporal extents.
     """
     stacapi_instance = STACAPI(
-        server_config,
+        access.ctx,
         collection_axis=axis,
         visible_collections=parse_visible(visible_collections),
         axis_in_path=axis is not None,
@@ -173,6 +177,7 @@ async def collection(
     collection_id: str,
     axis: Optional[str] = None,
     visible_collections: Optional[List[str]] = VISIBLE_COLLECTIONS_QUERY,
+    access: Access = Depends(read_access),
 ) -> JSONResponse:
     """Get a specific collection.
 
@@ -180,7 +185,7 @@ async def collection(
     The collection is identified by its ID.
     """
     stacapi_instance = STACAPI(
-        server_config,
+        access.ctx,
         collection_axis=axis,
         visible_collections=parse_visible(visible_collections),
         axis_in_path=axis is not None,
@@ -246,6 +251,7 @@ async def collection_items(
     ),
     axis: Optional[str] = None,
     visible_collections: Optional[List[str]] = VISIBLE_COLLECTIONS_QUERY,
+    access: Access = Depends(read_access),
 ) -> StreamingResponse:
     """Get items from a specific collection.
 
@@ -254,7 +260,7 @@ async def collection_items(
     using various query parameters such as limit, token, datetime, and bbox.
     """
     stac_instance = await STACAPI.validate_parameters(
-        config=server_config,
+        config=access.ctx,
         limit=limit,
         token=token,
         datetime=datetime,
@@ -300,6 +306,7 @@ async def collection_item(
     item_id: str,
     axis: Optional[str] = None,
     visible_collections: Optional[List[str]] = VISIBLE_COLLECTIONS_QUERY,
+    access: Access = Depends(read_access),
 ) -> JSONResponse:
     """Get a specific item from a collection.
 
@@ -307,7 +314,7 @@ async def collection_item(
     The collection is identified by its ID, and the item is identified by its ID.
     """
     stac_instance = STACAPI(
-        server_config,
+        access.ctx,
         collection_axis=axis,
         visible_collections=parse_visible(visible_collections),
         axis_in_path=axis is not None,
@@ -414,6 +421,7 @@ async def search_get(
     ),
     axis: Optional[str] = None,
     visible_collections: Optional[List[str]] = VISIBLE_COLLECTIONS_QUERY,
+    access: Access = Depends(read_access),
 ) -> StreamingResponse:
     """STAC API search endpoint (GET).
 
@@ -421,7 +429,7 @@ async def search_get(
     It supports spatial, temporal, and property-based filtering of STAC items.
     """
     stac_instance = await STACAPI.validate_parameters(
-        config=server_config,
+        config=access.ctx,
         limit=limit,
         token=token,
         datetime=datetime,
@@ -480,6 +488,7 @@ async def search_post(
     body: SearchPostRequest = Body(...),
     axis: Optional[str] = None,
     visible_collections: Optional[List[str]] = VISIBLE_COLLECTIONS_QUERY,
+    access: Access = Depends(read_access),
 ) -> StreamingResponse:
     """STAC API search endpoint (POST)"""
 
@@ -500,7 +509,7 @@ async def search_post(
     visible = query_visible or body.visible_collections
 
     stac_instance = await STACAPI.validate_parameters(
-        config=server_config,
+        config=access.ctx,
         limit=body.limit or 10,
         token=body.token,
         datetime=body.datetime,
@@ -560,6 +569,7 @@ async def search_post(
 async def queryables(
     axis: Optional[str] = None,
     visible_collections: Optional[List[str]] = VISIBLE_COLLECTIONS_QUERY,
+    access: Access = Depends(read_access),
 ) -> JSONResponse:
     """Global queryables endpoint.
 
@@ -568,7 +578,7 @@ async def queryables(
     available properties that can be used for filtering.
     """
     stac_instance = STACAPI(
-        server_config,
+        access.ctx,
         collection_axis=axis,
         visible_collections=parse_visible(visible_collections),
         axis_in_path=axis is not None,
@@ -592,6 +602,7 @@ async def collection_queryables(
     collection_id: str,
     axis: Optional[str] = None,
     visible_collections: Optional[List[str]] = VISIBLE_COLLECTIONS_QUERY,
+    access: Access = Depends(read_access),
 ) -> JSONResponse:
     """Collection-specific queryables endpoint.
 
@@ -600,7 +611,7 @@ async def collection_queryables(
     available properties that can be used for filtering within that collection.
     """
     stac_instance = STACAPI(
-        server_config,
+        access.ctx,
         collection_axis=axis,
         visible_collections=parse_visible(visible_collections),
         axis_in_path=axis is not None,

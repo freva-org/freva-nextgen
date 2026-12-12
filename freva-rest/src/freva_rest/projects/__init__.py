@@ -19,6 +19,7 @@ from .load import (
 )
 from .model import (
     MongoSettings,
+    OidcClient,
     Project,
     Registry,
     SearchSettings,
@@ -41,6 +42,7 @@ __all__ = [
     "InvalidProjectId",
     "MongoCollections",
     "MongoSettings",
+    "OidcClient",
     "Project",
     "ProjectConfigError",
     "ProjectFile",

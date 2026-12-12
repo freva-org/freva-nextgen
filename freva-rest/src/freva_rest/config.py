@@ -36,6 +36,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.collection import AsyncCollection
 
 from .logger import logger, logger_file_handle
+from .projects.load import Defaults
 from .projects.names import Collections
 from .search import SearchBackend, make_backend
 
@@ -219,6 +220,42 @@ class ServerConfig(BaseModel):
             description="Name of the search backend: solr or memory.",
         ),
     ] = os.getenv("API_SEARCH_BACKEND", "")
+    admin_role: Annotated[
+        str,
+        Field(
+            title="Admin role",
+            description=(
+                "Users with this role (OIDC roles claim) are admins of every "
+                "project of the deployment."
+            ),
+        ),
+    ] = os.getenv("API_ADMIN_ROLE", "")
+    token_max_days: Annotated[
+        int,
+        Field(
+            title="API token lifetime",
+            description="The longest a user's API token may live, in days.",
+        ),
+    ] = env_to_int("API_TOKEN_MAX_DAYS", 0)
+    admin_token_max_days: Annotated[
+        int,
+        Field(
+            title="Admin API token lifetime",
+            description=(
+                "The longest an API token with the admin scope may live, in days."
+            ),
+        ),
+    ] = env_to_int("API_ADMIN_TOKEN_MAX_DAYS", 0)
+    service_tokens: Annotated[
+        List[str],
+        Field(
+            title="Service token hashes",
+            description=(
+                "SHA-256 hashes of read-only service tokens, for a deployment "
+                "without projects. Create them with freva-rest-token."
+            ),
+        ),
+    ] = env_to_list("API_SERVICE_TOKENS", str)
     cache_exp: Annotated[
         Optional[int],
         Field(
@@ -442,6 +479,18 @@ class ServerConfig(BaseModel):
         self.search_backend = (
             self.search_backend or self._read_config("search", "backend") or "solr"
         )
+        self.admin_role = (
+            self.admin_role or self._read_config("oidc", "admin_role") or "freva.admin"
+        )
+        self.token_max_days = self.token_max_days or int(
+            self._read_config("restAPI", "token_max_days")
+        )
+        self.admin_token_max_days = self.admin_token_max_days or int(
+            self._read_config("restAPI", "admin_token_max_days")
+        )
+        self.service_tokens = list(
+            self.service_tokens or self._read_config("restAPI", "service_tokens") or []
+        )
         self.redis_user = self.redis_user or self._read_config("cache", "user")
         self.redis_password = self.redis_password or self._read_config(
             "cache", "password"
@@ -504,19 +553,14 @@ class ServerConfig(BaseModel):
         return self._mongo_client
 
     @property
-    def mongo_collection_search(self) -> AsyncCollection[Any]:
-        """Define the mongoDB collection for databrowser searches."""
-        return self.mongo_client[self.mongo_db]["search_queries"]
-
-    @property
     def mongo_collection_share_key(self) -> AsyncCollection[Any]:
         """Define the mongoDB collection zarr shared keys."""
         return self.mongo_client[self.mongo_db]["zarr_shared_keys"]
 
     @property
-    def mongo_collection_userdata(self) -> AsyncCollection[Any]:
-        """Define the mongoDB collection for user data information."""
-        return self.mongo_client[self.mongo_db]["user_data"]
+    def mongo_collection_api_tokens(self) -> AsyncCollection[Any]:
+        """API tokens, shared by all projects."""
+        return self.mongo_client[self.mongo_db]["api_tokens"]
 
     @property
     def mongo_collection_flavours(self) -> AsyncCollection[Any]:
@@ -566,15 +610,33 @@ class ServerConfig(BaseModel):
     @property
     def mongo_url(self) -> str:
         """Get the url to the mongodb."""
+        return self.mongo_url_for(self.mongo_user, self.mongo_password)
+
+    def mongo_url_for(self, user: str, password: str) -> str:
+        """The url to the mongodb, logging on as ``user``."""
         url = self.get_url(
             self.mongo_host, self._read_config("mongo_db", "port")
         ).removeprefix("mongodb://")
         user_prefix = ""
-        if self.mongo_user:
-            user_prefix = f"{self.mongo_user}@"
-            if self.mongo_password:
-                user_prefix = f"{self.mongo_user}:{self.mongo_password}@"
+        if user:
+            user_prefix = f"{user}@"
+            if password:
+                user_prefix = f"{user}:{password}@"
         return f"mongodb://{user_prefix}{url}"
+
+    def project_defaults(self) -> Defaults:
+        """The settings every project starts from, and the whole
+        configuration of a deployment without projects."""
+        return Defaults(
+            solr_core=self.solr_core or "files",
+            mongo_db=self.mongo_db,
+            services=tuple(self.services or ()),
+            search_backend=self.search_backend,
+            mongo_user=self.mongo_user,
+            mongo_password=self.mongo_password,
+            url=self.proxy,
+            service_tokens=tuple(self.service_tokens),
+        )
 
     @property
     def log_level(self) -> int:

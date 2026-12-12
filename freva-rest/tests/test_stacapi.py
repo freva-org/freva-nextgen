@@ -115,13 +115,19 @@ def test_stacapi_item_params(test_server: str) -> None:
 
 def test_stacapi_staccheck(test_server: str) -> None:
     """Test the stacapi staccheck functionality."""
+    from .conftest import SERVICE_TOKEN
+
+    # stac-check runs in its own process: it needs the token of its own
+    auth = ["--header", "Authorization", f"Bearer {SERVICE_TOKEN}"]
     result_output = subprocess.run(
-        ["stac-check", f"{test_server}/stacapi/"], check=True, capture_output=True
+        ["stac-check", *auth, f"{test_server}/stacapi/"],
+        check=True,
+        capture_output=True,
     )
     assert "CATALOG Passed: True" in result_output.stdout.decode("utf-8")
 
     result_output = subprocess.run(
-        ["stac-check", f"{test_server}/stacapi/collections/cmip6/"],
+        ["stac-check", *auth, f"{test_server}/stacapi/collections/cmip6/"],
         check=True,
         capture_output=True,
     )
@@ -134,6 +140,7 @@ def test_stacapi_staccheck(test_server: str) -> None:
     result_output = subprocess.run(
         [
             "stac-check",
+            *auth,
             f"{test_server}/stacapi/collections/nextgems/items/{item_id}/",
         ],
         check=True,

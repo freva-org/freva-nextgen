@@ -9,16 +9,43 @@ import jmespath
 from cachetools import TTLCache
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
-from py_oidc_auth import FastApiOIDCAuth, MongoDBBrokerStore
+from py_oidc_auth import ClientSettings, FastApiOIDCAuth, MongoDBBrokerStore
 from py_oidc_auth.schema import IDToken, Payload
 from py_oidc_auth.utils import get_userinfo
 from pydantic import BaseModel, Field
 
 from .config import AsyncTTLCache, ServerConfig
+from .projects import UnknownHost
 
 logger = logging.getLogger(__name__)
 
 server_config = ServerConfig()
+
+
+def client_for_host(host: str) -> Optional[ClientSettings]:
+    """The login client of the project served under ``host``.
+
+    ``None`` (the deployment's client) without projects, for unknown hosts
+    and for projects without a client of their own.
+    """
+    from .context import registry  # here: the context module imports this one
+
+    projects = registry()
+    if projects.single_project:
+        return None
+    try:
+        project = projects.by_host(host)
+    except UnknownHost:
+        return None
+    if project.oidc is None:
+        return None
+    return ClientSettings(
+        client_id=project.oidc.client_id,
+        client_secret=project.oidc.client_secret or None,
+        proxy=project.url or None,
+    )
+
+
 cache: AsyncTTLCache[str] = AsyncTTLCache(TTLCache(maxsize=1024, ttl=36400))
 
 auth = FastApiOIDCAuth(
@@ -34,6 +61,7 @@ auth = FastApiOIDCAuth(
         db=server_config.mongo_client[server_config.mongo_db]
     ),
     trusted_issuers=server_config.oidc_trusted_issuers or [],
+    client_resolver=lambda host: client_for_host(host),
 )
 auth_router = auth.create_auth_router(prefix="/api/freva-nextgen")
 

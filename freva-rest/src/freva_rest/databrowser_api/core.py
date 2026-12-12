@@ -4,6 +4,7 @@ import hashlib
 import json
 from datetime import datetime
 from typing import (
+    TYPE_CHECKING,
     Any,
     AsyncIterator,
     Dict,
@@ -22,7 +23,6 @@ from fastapi import HTTPException
 from pymongo import UpdateOne, errors
 
 from freva_rest import __version__
-from freva_rest.config import ServerConfig
 from freva_rest.exceptions import ValidationError
 from freva_rest.logger import logger
 from freva_rest.search import (
@@ -52,6 +52,9 @@ from .schema import (
     SearchResult,
 )
 from .services import Flavour, Translator
+
+if TYPE_CHECKING:  # pragma: no cover
+    from freva_rest.context import ProjectContext
 
 BUILTIN_FLAVOURS = ["freva", "cmip6", "cmip5", "cordex", "user"]
 
@@ -215,7 +218,7 @@ class DatabrowserSearch:
 
     Parameters
     ----------
-    config: ServerConfig
+    config: ProjectContext
         An instance of the server configuration class.
     uniq_key: str, default: file
         The type of search result, which can be either "file" or "uri". This
@@ -241,7 +244,7 @@ class DatabrowserSearch:
     was requested."""
 
     extra_return_fields: Tuple[str, ...] = ("time", "bbox", "file", "uri")
-    """Returnable fields, but missing from ``ServerConfig.solr_fields``"""
+    """Returnable fields, but missing from the project's facet fields."""
 
     max_return_fields: int = 25
     """Upper bound for the number of fields a client may request at once."""
@@ -251,7 +254,7 @@ class DatabrowserSearch:
 
     def __init__(
         self,
-        config: ServerConfig,
+        config: "ProjectContext",
         *,
         uniq_key: Literal["file", "uri"] = "file",
         flavour: Union[FlavourType, str] = "freva",
@@ -345,7 +348,7 @@ class DatabrowserSearch:
     @classmethod
     async def validate_parameters(
         cls,
-        config: ServerConfig,
+        config: "ProjectContext",
         *,
         uniq_key: Literal["file", "uri"] = "file",
         flavour: Union[FlavourType, str] = "freva",
@@ -359,7 +362,7 @@ class DatabrowserSearch:
 
         Parameters
         ----------
-        config: ServerConfig
+        config: ProjectContext
             An instance of the server configuration class.
         uniq_key: str, default: file
             The type of search result, which can be either "file" or "uri".
@@ -397,11 +400,13 @@ class DatabrowserSearch:
     @classmethod
     async def refresh_extended_search_cache(
         cls,
+        config: "ProjectContext",
         uniq_key: Literal["file", "uri"] = "file",
         max_results: int = 100,
     ) -> None:
+        """Fill the cache of the unfiltered extended search of a project."""
         this = cls(
-            ServerConfig(),
+            config,
             flavour="freva",
             translate=True,
             start=0,

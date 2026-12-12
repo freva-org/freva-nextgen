@@ -12,7 +12,7 @@ client and other tools). Global::
     API_PROJECTS=xces,nukleus            projects to serve
     API_PROJECTS_DIR=/etc/freva/projects one <id>.toml per project
     API_HOST_PATTERN={project}.freva.dkrz.de
-    API_MEMBERS_PATTERN=/freva/{project}
+    API_ROLE_PATTERN=freva.{project}     role a user needs (default)
     API_SEARCH_BACKEND=solr
     API_SEARCH_URL=http://solr:8983
     API_SHARED=cmip6,era5                shared collections
@@ -20,8 +20,16 @@ client and other tools). Global::
 The services default to the existing ``API_SERVICES``. Per project, only
 where it differs (``<ID>`` is the upper-cased ID)::
 
-    API_PROJECT_<ID>_NAME, _HOSTS, _MEMBERS, _ADMINS, _SERVICES, _SHARED,
-    _SEARCH_BACKEND, _SEARCH_URL, _MONGO_USER, _MONGO_PASSWORD
+    API_PROJECT_<ID>_NAME, _HOSTS, _ROLE, _URL, _SERVICES, _SHARED,
+    _SERVICE_TOKENS, _SEARCH_BACKEND, _SEARCH_URL, _MONGO_USER,
+    _MONGO_PASSWORD, _OIDC_CLIENT_ID, _OIDC_CLIENT_SECRET
+
+``_OIDC_CLIENT_ID`` (``[oidc] client_id`` in a file) gives the project its
+own login client; without it the project uses the deployment's client.
+
+``_SERVICE_TOKENS`` (and ``service_tokens`` in a file) hold SHA-256 hashes
+of service tokens, never the tokens. ``API_SERVICE_TOKENS`` is the same for
+the single project of a deployment without projects.
 
 Every ``API_PROJECT_<ID>_*`` name is known, so an unknown one (a typo, or a
 project that isn't declared) is an error. Secrets (the Mongo password) come
@@ -31,12 +39,20 @@ the environment and the files.
 """
 
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from .model import MongoSettings, Project, Registry, SearchSettings, normalise_host
+from .model import (
+    MongoSettings,
+    OidcClient,
+    Project,
+    Registry,
+    SearchSettings,
+    normalise_host,
+)
 from .names import (
     Collections,
     InvalidProjectId,
@@ -49,25 +65,39 @@ PREFIX = "API_"
 PROJECT_PREFIX = "API_PROJECT_"
 PLACEHOLDER = "{project}"
 SINGLE_PROJECT_ID = "default"
+DEFAULT_ROLE_PATTERN = "freva.{project}"
+
+_TOKEN_HASH = re.compile(r"^[0-9a-f]{64}$")
 
 _PROJECT_KEYS = frozenset(
     {
         "NAME",
         "HOSTS",
-        "MEMBERS",
-        "ADMINS",
+        "ROLE",
+        "URL",
         "SERVICES",
         "SHARED",
+        "SERVICE_TOKENS",
         "SEARCH_BACKEND",
         "SEARCH_URL",
         "MONGO_USER",
         "MONGO_PASSWORD",
+        "OIDC_CLIENT_ID",
+        "OIDC_CLIENT_SECRET",
     }
 )
 _FILE_KEYS = frozenset(
-    {"id", "name", "hosts", "members", "admins", "services", "shared"}
+    {"id", "name", "hosts", "role", "url", "services", "shared", "service_tokens"}
 )
-_FILE_TABLES = {"search": frozenset({"backend", "url"}), "mongo": frozenset({"user"})}
+_FILE_TABLES = {
+    "search": frozenset({"backend", "url"}),
+    "mongo": frozenset({"user"}),
+    "oidc": frozenset({"client_id"}),
+}
+_FILE_SECRETS = {
+    "mongo": ("password", "MONGO_PASSWORD"),
+    "oidc": ("client_secret", "OIDC_CLIENT_SECRET"),
+}
 
 
 class ProjectConfigError(ValueError):
@@ -95,6 +125,8 @@ class Defaults:
     search_backend: str = "solr"
     mongo_user: str = ""
     mongo_password: str = field(default="", repr=False)
+    url: str = ""
+    service_tokens: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -138,16 +170,17 @@ def _file_problems(project_id: str, pfile: ProjectFile) -> List[str]:
                 problems.append(f"{src}: [{key}] must be a table")
                 continue
             for sub in value:
-                if key == "mongo" and sub == "password":
+                secret, variable = _FILE_SECRETS.get(key, ("", ""))
+                if sub == secret:
                     problems.append(
-                        f"{src}: [mongo] password is not allowed in a file; "
-                        f"set {env_name(project_id, 'MONGO_PASSWORD')}"
+                        f"{src}: [{key}] {secret} is not allowed in a file; "
+                        f"set {env_name(project_id, variable)}"
                     )
                 elif sub not in _FILE_TABLES[key]:
                     problems.append(f"{src}: unknown key [{key}] {sub}")
         elif key not in _FILE_KEYS:
             problems.append(f"{src}: unknown key {key!r}")
-    for key in ("hosts", "services", "shared"):
+    for key in ("hosts", "services", "shared", "service_tokens"):
         value = data.get(key)
         if value is not None and not (
             isinstance(value, list) and all(isinstance(v, str) for v in value)
@@ -189,11 +222,12 @@ def _single_project(defaults: Defaults) -> Registry:
         name=SINGLE_PROJECT_ID,
         names=names,
         hosts=(),
-        members=None,
-        admins=None,
+        role=None,
+        url=defaults.url,
         services=defaults.services,
         search=SearchSettings(defaults.search_backend, defaults.search_url),
         mongo=MongoSettings(defaults.mongo_user, defaults.mongo_password),
+        service_tokens=defaults.service_tokens,
         any_host=True,
     )
     return Registry((project,))
@@ -220,9 +254,16 @@ def _build_project(
         return split_list(value) if isinstance(value, str) else tuple(value)
 
     host_pattern = env.get(f"{PREFIX}HOST_PATTERN")
-    members_pattern = env.get(f"{PREFIX}MEMBERS_PATTERN", f"/freva/{PLACEHOLDER}")
+    role_pattern = env.get(f"{PREFIX}ROLE_PATTERN", DEFAULT_ROLE_PATTERN)
     search = data.get("search", {})
     mongo = data.get("mongo", {})
+    oidc_id = str(setting("OIDC_CLIENT_ID", data.get("oidc", {}).get("client_id"), ""))
+    oidc_secret = env.get(env_name(project_id, "OIDC_CLIENT_SECRET"), "")
+    if oidc_secret and not oidc_id:
+        problems.append(
+            f"{env_name(project_id, 'OIDC_CLIENT_SECRET')}: set without a "
+            "client id for the project"
+        )
 
     hosts = as_tuple(
         setting(
@@ -237,9 +278,14 @@ def _build_project(
             f"{env_name(project_id, 'HOSTS')}, hosts in its file, or "
             f"{PREFIX}HOST_PATTERN"
         )
-    members = setting(
-        "MEMBERS", data.get("members"), _expand(members_pattern, project_id)
-    )
+    role = str(setting("ROLE", data.get("role"), _expand(role_pattern, project_id)))
+    if not role.strip():
+        problems.append(f"project {project_id!r} has an empty role")
+    url = str(setting("URL", data.get("url"), f"https://{hosts[0]}" if hosts else ""))
+    if hosts and not url.startswith(("http://", "https://")):
+        problems.append(f"project {project_id!r}: url {url!r} is not an http(s) URL")
+    tokens = as_tuple(setting("SERVICE_TOKENS", data.get("service_tokens"), ()))
+    problems += token_hash_problems(f"project {project_id!r}", tokens)
     own_shared = as_tuple(setting("SHARED", data.get("shared"), shared))
     for name in own_shared:
         if name not in shared:
@@ -252,8 +298,8 @@ def _build_project(
         name=setting("NAME", data.get("name"), project_id),
         names=project_names(project_id),
         hosts=tuple(normalise_host(h) for h in hosts),
-        members=members,
-        admins=setting("ADMINS", data.get("admins"), f"{members}/admin"),
+        role=role.strip(),
+        url=url.rstrip("/"),
         services=as_tuple(setting("SERVICES", data.get("services"), defaults.services)),
         search=SearchSettings(
             backend=setting(
@@ -274,7 +320,23 @@ def _build_project(
             ),
         ),
         shared=own_shared,
+        service_tokens=tokens,
+        oidc=OidcClient(oidc_id, oidc_secret) if oidc_id else None,
     )
+
+
+def token_hash_problems(owner: str, hashes: Tuple[str, ...]) -> List[str]:
+    """Service token hashes that aren't SHA-256 hex digests."""
+    problems = []
+    for value in hashes:
+        if value.startswith("frv_"):
+            problems.append(
+                f"{owner}: a service token is configured, not its hash; "
+                "configure the output of `freva-rest-token hash` instead"
+            )
+        elif not _TOKEN_HASH.match(value):
+            problems.append(f"{owner}: {value!r} is not a SHA-256 hex digest")
+    return problems
 
 
 def build_registry(
@@ -307,8 +369,18 @@ def build_registry(
         except InvalidProjectId as error:
             problems.append(str(error))
     problems += _env_problems(env, project_ids)
-    if not project_ids and not problems:
+    if not project_ids:
+        problems += token_hash_problems(
+            f"{PREFIX}SERVICE_TOKENS", defaults.service_tokens
+        )
+        if problems:
+            raise ProjectConfigError(problems)
         return _single_project(defaults)
+    if defaults.service_tokens:
+        problems.append(
+            f"{PREFIX}SERVICE_TOKENS: only for a deployment without projects, "
+            f"use {PROJECT_PREFIX}<ID>_SERVICE_TOKENS"
+        )
 
     shared = split_list(env.get(f"{PREFIX}SHARED", ""))
     for name in shared:
@@ -316,7 +388,7 @@ def build_registry(
             validate_id(name, what="shared collection name")
         except InvalidProjectId as error:
             problems.append(f"{PREFIX}SHARED: {error}")
-    for pattern_var in ("HOST_PATTERN", "MEMBERS_PATTERN"):
+    for pattern_var in ("HOST_PATTERN", "ROLE_PATTERN"):
         pattern = env.get(f"{PREFIX}{pattern_var}")
         if pattern is not None and PLACEHOLDER not in pattern:
             problems.append(f"{PREFIX}{pattern_var}: must contain {PLACEHOLDER}")

@@ -92,7 +92,8 @@ def test_server() -> Iterator[str]:
         ):
             url = rest.start_server()
             threading.Thread(target=_run_loader, daemon=True).start()
-            yield url
+            with rest.default_auth(url.removesuffix(rest.API_PREFIX)):
+                yield url
     cache.flushdb()
 
 
@@ -159,6 +160,19 @@ def mock_authenticate(auth: Token) -> Iterator[Token]:
     with mock.patch("freva_client.query.authenticate", return_value=auth):
         with mock.patch("py_oidc_auth_client.authenticate", return_value=auth):
             yield auth
+
+
+@pytest.fixture(scope="function", autouse=True)
+def logged_in(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Every request needs a login: the client is logged in (as with
+    mock_authenticate), unless the test asks for mock_authenticate_fail."""
+    if "mock_authenticate_fail" in request.fixturenames:
+        yield
+        return
+    token = rest.mint_token("janedoe")
+    with mock.patch("freva_client.query.authenticate", return_value=token):
+        with mock.patch("py_oidc_auth_client.authenticate", return_value=token):
+            yield
 
 
 @pytest.fixture(scope="function")
