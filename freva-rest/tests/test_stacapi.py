@@ -1255,8 +1255,10 @@ def test_unit_apply_visibility(make_api) -> None:
 def test_unit_collection_fq_escaping(make_api) -> None:
     """Collection filter values are quoted and Solr-escaped on the active
     axis."""
+    from freva_rest.search.solr import render
+
     api = make_api(collection_axis="product", axis_in_path=True)
-    fq = api._collection_fq("foo:bar")
+    fq = render(api._collection_filter("foo:bar"))
     assert fq.startswith('product:"')
     # the colon inside the value must be escaped
     assert "\\:" in fq
@@ -1305,8 +1307,10 @@ async def test_unit_assert_collection_visible(make_api) -> None:
 )
 def test_unit_cql2_collection_mapping(make_api, expr, expected) -> None:
     """Every CQL2 operator branch maps ``collection`` to the active axis."""
+    from freva_rest.search.solr import render
+
     api = make_api(collection_axis="product", axis_in_path=True)
-    assert api._parse_cql2_filter(expr) == expected
+    assert [render(f) for f in api._parse_cql2_filter(expr)] == expected
 
 
 def test_unit_parse_visible_forms() -> None:

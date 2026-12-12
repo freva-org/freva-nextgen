@@ -36,6 +36,7 @@ from .auth import auth_router
 from .config import ServerConfig
 from .logger import QuietedLoggers, logger, reset_loggers
 from .loop import get_async_model
+from .search import BackendUnavailable, InvalidField
 
 server_config = ServerConfig()
 get_async_model()
@@ -95,7 +96,7 @@ async def refresh_extended_search_cache_periodically(
     interval_seconds: int,
 ) -> None:
     """Refresh the extended-search cache until shutdown is requested."""
-    from .databrowser_api.core import Solr
+    from .databrowser_api.core import DatabrowserSearch
 
     while not stop_event.is_set():
         try:
@@ -103,7 +104,7 @@ async def refresh_extended_search_cache_periodically(
                 "httpx", "httpcore", "freva-rest", level=logging.WARNING
             ):
                 for key in ("file", "uri"):
-                    await Solr.refresh_extended_search_cache(
+                    await DatabrowserSearch.refresh_extended_search_cache(
                         uniq_key=key, max_results=100
                     )
         except asyncio.CancelledError:  # pragma: no cover
@@ -188,6 +189,25 @@ app = FastAPI(
         "x-logo": {"url": "https://freva-org.github.io/freva-nextgen/_static/logo.png"},
     },
 )
+
+# ---------------------------------------------------------------------------
+# Search backend errors
+# ---------------------------------------------------------------------------
+
+
+@app.exception_handler(BackendUnavailable)
+async def search_backend_unavailable(
+    request: Request, error: BackendUnavailable
+) -> JSONResponse:
+    """The search backend could not be reached."""
+    return JSONResponse(status_code=503, content={"detail": str(error)})
+
+
+@app.exception_handler(InvalidField)
+async def invalid_search_field(request: Request, error: InvalidField) -> JSONResponse:
+    """A search key that can't be a field of the index."""
+    return JSONResponse(status_code=422, content={"detail": str(error)})
+
 
 # ---------------------------------------------------------------------------
 # Authentication

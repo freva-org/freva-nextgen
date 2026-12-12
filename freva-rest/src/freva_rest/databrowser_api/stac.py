@@ -35,7 +35,7 @@ from freva_rest.utils.stac_utils import (
     parse_datetime,
 )
 
-from .core import Solr
+from .core import DatabrowserSearch
 from .schema import FlavourType
 from .services import Translator
 
@@ -81,7 +81,7 @@ class ZipStream(io.RawIOBase):
         return chunk
 
 
-class STAC(Solr):
+class STAC(DatabrowserSearch):
     """STAC class to create static STAC catalogues."""
 
     def __init__(
@@ -121,76 +121,30 @@ class STAC(Solr):
         }
         self.assets_prereqs: Dict[str, Union[str, int]] = {}
 
-    @classmethod
-    async def validate_parameters(
-        cls,
-        config: ServerConfig,
-        *,
-        uniq_key: Literal["file", "uri"] = "file",
-        flavour: Union[FlavourType, str] = "freva",
-        start: int = 0,
-        multi_version: bool = False,
-        translate: bool = True,
-        user_name: Optional[str] = None,
-        **query: list[str],
-    ) -> "STAC":
-        """Use Solr validate_parameters and return a STAC validated_parameters
-        for validating the search params through Solr in STAC inheritated cls."""
-        solr_instance = await super().validate_parameters(
-            config,
-            uniq_key=uniq_key,
-            flavour=flavour,
-            start=start,
-            multi_version=multi_version,
-            translate=translate,
-            user_name=user_name,
-            **query,
-        )
-
-        return cls(
-            config,
-            uniq_key=uniq_key,
-            flavour=flavour,
-            start=start,
-            multi_version=multi_version,
-            translate=translate,
-            _translator=solr_instance.translator,
-            **query,
+    def item_fields(self) -> Tuple[str, ...]:
+        """The fields of a STAC item."""
+        return (
+            self.uniq_key,
+            *self._config.solr_fields,
+            "time",
+            "bbox",
+            "fs_type",
         )
 
     async def _iter_stac_items(self) -> "AsyncIterator[List[Item]]":
-        self.query["cursorMark"] = "*"
-        items_batch = []
-        while True:
-            async with self._session_get() as res:
-                _, results = res
-            for result in results.get("response", {}).get("docs", [{}]):
-                item = await self._create_stac_item(result)
-                self.count_item += 1
-                items_batch.append(item)
-
-                if len(items_batch) >= self.batch_size:
-                    yield items_batch
-                    items_batch = []
-
-            if items_batch:
+        items_batch: List[Item] = []
+        async for result in self.iter_results(*self.item_fields()):
+            items_batch.append(await self._create_stac_item(result))
+            self.count_item += 1
+            if len(items_batch) >= self.batch_size:
                 yield items_batch
-            next_cursor_mark = results.get("nextCursorMark", None)
-            if next_cursor_mark == self.query["cursorMark"] or not results:
-                break
-            self.query["cursorMark"] = next_cursor_mark
+                items_batch = []
+        if items_batch:
+            yield items_batch
 
     async def validate_stac(self) -> Tuple[int, int]:
         """Validate search and get result counts."""
-        self._set_catalogue_queries()
-        self.query["facet.field"] = self._config.solr_fields + ["time", "bbox"]
-        self.query["fl"] = (
-            [self.uniq_key] + self._config.solr_fields + ["time", "bbox", "fs_type"]
-        )
-        async with self._session_get() as res:
-            search_status, search = res
-        total_count = int(search.get("response", {}).get("numFound", 0))
-        return search_status, total_count
+        return await self.init_stream()
 
     async def init_stac_catalogue(
         self,

@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
-from freva_rest.databrowser_api.core import Solr
+from freva_rest.databrowser_api.core import DatabrowserSearch
 
 
 def _extended_search(
@@ -115,7 +115,7 @@ class TestExtendedSearchFields:
     def test_too_many_fields_rejected(self, test_server: str) -> None:
         """The number of requested fields is bounded."""
         res = _extended_search(
-            test_server, fields=["time"] * (Solr.max_return_fields + 1)
+            test_server, fields=["time"] * (DatabrowserSearch.max_return_fields + 1)
         )
         assert res.status_code == 422
 
@@ -140,12 +140,12 @@ class TestFieldListUnit:
             translate = True
             forward_lookup = {"project": "uri"}
 
-        solr = Solr.__new__(Solr)
-        solr.uniq_key = "uri"
-        solr.translator = _Translator()
+        search = DatabrowserSearch.__new__(DatabrowserSearch)
+        search.uniq_key = "uri"
+        search.translator = _Translator()
 
         docs = [{"uri": "https://zarr/user-token", "project": "cmip6"}]
-        translated = solr._translate_docs(docs)
+        translated = search._translate_docs(docs)
         assert translated[0]["uri"] == "https://zarr/user-token"
         assert "cmip6" in translated[0].values()
 
@@ -156,11 +156,11 @@ class TestFieldListUnit:
             translate = False
             forward_lookup: Dict[str, str] = {}
 
-        solr = Solr.__new__(Solr)
-        solr.uniq_key = "uri"
-        solr.translator = _Translator()
+        search = DatabrowserSearch.__new__(DatabrowserSearch)
+        search.uniq_key = "uri"
+        search.translator = _Translator()
         docs = [{"uri": "/a/b.nc", "fs_type": "posix"}]
-        assert solr._translate_docs(docs) == docs
+        assert search._translate_docs(docs) == docs
 
 
 class TestReturnFieldPolicy:
@@ -175,10 +175,10 @@ class TestReturnFieldPolicy:
             translate = True
             forward_lookup = {"fs_type": "storage_type", "project": "uri"}
 
-        solr = Solr.__new__(Solr)
-        solr.uniq_key = "uri"
-        solr.translator = _Translator()
+        search = DatabrowserSearch.__new__(DatabrowserSearch)
+        search.uniq_key = "uri"
+        search.translator = _Translator()
         doc = {"uri": "https://zarr/token", "fs_type": "swift", "project": "cmip6"}
-        out = solr._translate_docs([doc])[0]
+        out = search._translate_docs([doc])[0]
         assert out["fs_type"] == "swift"
         assert out["uri"] == "https://zarr/token"

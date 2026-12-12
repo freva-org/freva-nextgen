@@ -26,7 +26,7 @@ from freva_rest.rest import app, server_config
 
 from ..utils.base_utils import ReductionDict
 from ..utils.presign_utils import MAX_TTL_SECONDS, MIN_TTL_SECONDS
-from .core import Solr
+from .core import DatabrowserSearch
 from .schema import (
     AddUserDataRequestBody,
     FlavourDefinition,
@@ -40,6 +40,7 @@ from .schema import (
 )
 from .services import Flavour
 from .stac import STAC
+from .zarr import publish_docs, zarr_response
 
 
 @app.get(
@@ -67,10 +68,8 @@ async def overview(
     )
     flavour_instance = Flavour(server_config)
     all_flavour_responses = await flavour_instance.get_all_flavours(user_name)
-    solr_instance = Solr(
-        server_config,
-    )
-    return await solr_instance.overview_process(all_flavour_responses, user_name)
+    search = DatabrowserSearch(server_config)
+    return await search.overview_process(all_flavour_responses, user_name)
 
 
 @app.get(
@@ -107,7 +106,7 @@ async def metadata_search(
     user_name = (
         await get_username(current_user, dict(request.headers), auth.config) or "global"
     )
-    solr_search = await Solr.validate_parameters(
+    search = await DatabrowserSearch.validate_parameters(
         server_config,
         flavour=flavour,
         uniq_key=uniq_key,
@@ -117,13 +116,13 @@ async def metadata_search(
         user_name=user_name,
         **SolrSchema.process_parameters(request),
     )
-    status_code, result = await solr_search.extended_search(
+    status_code, result = await search.extended_search(
         facets,
         max_results=0,
         use_cache=False,
         set_cache=False,
     )
-    await solr_search.store_results(result.total_count, status_code)
+    await search.store_results(result.total_count, status_code)
     output = result.model_dump()
     _ = output.pop("search_results", "")
     return JSONResponse(content=output, status_code=status_code)
@@ -162,7 +161,7 @@ async def data_search(
     user_name = (
         await get_username(current_user, dict(request.headers), auth.config) or "global"
     )
-    solr_search = await Solr.validate_parameters(
+    search = await DatabrowserSearch.validate_parameters(
         server_config,
         flavour=flavour,
         uniq_key=uniq_key,
@@ -172,10 +171,10 @@ async def data_search(
         user_name=user_name,
         **SolrSchema.process_parameters(request),
     )
-    status_code, total_count = await solr_search.init_stream()
-    await solr_search.store_results(total_count, status_code)
+    status_code, total_count = await search.init_stream()
+    await search.store_results(total_count, status_code)
     return StreamingResponse(
-        solr_search.stream_response(),
+        search.stream_response(),
         status_code=status_code,
         media_type="text/plain",
     )
@@ -215,7 +214,7 @@ async def intake_catalogue(
     user_name = (
         await get_username(current_user, dict(request.headers), auth.config) or "global"
     )
-    solr_search = await Solr.validate_parameters(
+    search = await DatabrowserSearch.validate_parameters(
         server_config,
         flavour=flavour,
         uniq_key=uniq_key,
@@ -225,15 +224,15 @@ async def intake_catalogue(
         user_name=user_name,
         **SolrSchema.process_parameters(request),
     )
-    status_code, result = await solr_search.init_intake_catalogue()
-    await solr_search.store_results(result.total_count, status_code)
+    status_code, result = await search.init_intake_catalogue()
+    await search.store_results(result.total_count, status_code)
     if result.total_count == 0:
         raise HTTPException(status_code=404, detail="No results found.")
     if result.total_count > max_results and max_results > 0:
         raise HTTPException(status_code=413, detail="Result stream too big.")
     file_name = f"IntakeEsmCatalogue_{str(uuid.uuid4())[:8]}_{uniq_key}.json"
     return StreamingResponse(
-        solr_search.intake_catalogue(result.catalogue),
+        search.intake_catalogue(result.catalogue),
         status_code=status_code,
         media_type="application/x-ndjson",
         headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
@@ -326,7 +325,7 @@ async def extended_search(
     user_name = (
         await get_username(current_user, dict(request.headers), auth.config) or "global"
     )
-    solr_search = await Solr.validate_parameters(
+    search = await DatabrowserSearch.validate_parameters(
         server_config,
         flavour=flavour,
         uniq_key=uniq_key,
@@ -346,14 +345,14 @@ async def extended_search(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not authenticated for zarr streaming.",
         )
-    status_code, result = await solr_search.extended_search(
+    status_code, result = await search.extended_search(
         facets,
         max_results=max_results,
         fields=fields,
-        username=username,
-        zarr_stream=zarr_stream,
     )
-    await solr_search.store_results(result.total_count, status_code)
+    if zarr_stream:
+        await publish_docs(result.search_results, uniq_key, username=username)
+    await search.store_results(result.total_count, status_code)
     return JSONResponse(content=result.model_dump(), status_code=status_code)
 
 
@@ -528,7 +527,7 @@ async def load_data(
     user_name = (
         await get_username(current_user, dict(request.headers), auth.config) or "global"
     )
-    solr_search = await Solr.validate_parameters(
+    search = await DatabrowserSearch.validate_parameters(
         server_config,
         flavour=flavour,
         uniq_key="uri",
@@ -552,13 +551,14 @@ async def load_data(
             "dtype",
         ),
     )
-    _, total_count = await solr_search.init_stream()
+    _, total_count = await search.init_stream()
     status_code = status.HTTP_201_CREATED
     if total_count < 1:
         status_code = status.HTTP_400_BAD_REQUEST
-    await solr_search.store_results(total_count, status_code)
+    await search.store_results(total_count, status_code)
     return StreamingResponse(
-        solr_search.zarr_response(
+        zarr_response(
+            search,
             catalogue_type,
             total_count,
             public=public,
@@ -613,10 +613,10 @@ async def post_user_data(
     like `data-search` or `metadata-search` to search for the data you've
     indexed.
     """
-    solr_instance = Solr(server_config)
+    search = DatabrowserSearch(server_config)
     try:
         try:
-            validated_user_metadata = await solr_instance._validate_user_metadata(
+            validated_user_metadata = await search._validate_user_metadata(
                 payload.user_metadata
             )
         except HTTPException as error:
@@ -624,7 +624,7 @@ async def post_user_data(
                 status_code=422,
                 detail=f"Invalid payload data: {error}",
             )
-        status_msg = await solr_instance.add_user_metadata(
+        status_msg = await search.add_user_metadata(
             cast(str, current_user.preferred_username),
             validated_user_metadata,
             facets=payload.facets,
@@ -664,9 +664,9 @@ async def delete_user_data(
     current_user: TokenPayload = auth.required(),
 ) -> Dict[str, str]:
     """This endpoint lets you delete metadata that has been indexed."""
-    solr_instance = Solr(server_config)
+    search = DatabrowserSearch(server_config)
     try:
-        await solr_instance.delete_user_metadata(
+        await search.delete_user_metadata(
             cast(str, current_user.preferred_username), payload
         )
     except Exception as error:

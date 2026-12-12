@@ -125,16 +125,16 @@ class TestZarrStreamReduction:
         `chunk_size` was accepted as a query parameter here but never passed
         on to `zarr_response`, so it silently did nothing on this route.
         """
-        from freva_rest.databrowser_api import core
+        from freva_rest.databrowser_api import zarr
 
         seen: Dict[str, object] = {}
-        original = core.Solr.publish_to_zarr_stream
+        original = zarr.publish
 
-        async def spy(self: object, doc: Dict[str, object], **kwargs: object) -> str:
+        async def spy(uri: str, **kwargs: object) -> str:
             seen.update(kwargs)
-            return await original(self, doc, **kwargs)  # type: ignore[arg-type]
+            return await original(uri, **kwargs)
 
-        monkeypatch.setattr(core.Solr, "publish_to_zarr_stream", spy)
+        monkeypatch.setattr(zarr, "publish", spy)
         self._urls(
             test_server,
             auth,

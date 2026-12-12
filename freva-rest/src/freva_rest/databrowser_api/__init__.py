@@ -2,11 +2,11 @@
 
 from freva_rest import __version__
 
-from .core import Solr
+from .core import DatabrowserSearch
 
 __all__ = [
     "__version__",
-    "Solr",
+    "DatabrowserSearch",
 ]
 
 if __name__ == "__main__":

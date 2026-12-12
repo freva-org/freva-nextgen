@@ -41,6 +41,13 @@ port = 8983
 core = "files"
 
 
+[search]
+# The search backend that holds the metadata index: "solr" (default) or
+# "memory" (in-process, for tests only). The [solr] section configures
+# where the index lives.
+backend = "solr"
+
+
 [mongo_db]
 # MongoDB is used for storing auxiliary information like search statistics,
 # user-defined metadata, and other non-search-related data.

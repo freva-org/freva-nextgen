@@ -36,6 +36,8 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.collection import AsyncCollection
 
 from .logger import logger, logger_file_handle
+from .projects.names import Collections
+from .search import SearchBackend, make_backend
 
 ConfigItem = Union[str, int, float, None]
 BUILTIN_FLAVOURS = ["freva", "cmip6", "cmip5", "cordex", "user"]
@@ -210,6 +212,13 @@ class ServerConfig(BaseModel):
             description="Set the name of the core for the search index.",
         ),
     ] = os.getenv("API_SOLR_CORE", "")
+    search_backend: Annotated[
+        str,
+        Field(
+            title="Search backend",
+            description="Name of the search backend: solr or memory.",
+        ),
+    ] = os.getenv("API_SEARCH_BACKEND", "")
     cache_exp: Annotated[
         Optional[int],
         Field(
@@ -430,6 +439,9 @@ class ServerConfig(BaseModel):
             self.solr_host or self._read_config("solr", "hostname") or "localhost"
         )
         self.solr_core = self.solr_core or self._read_config("solr", "core")
+        self.search_backend = (
+            self.search_backend or self._read_config("search", "backend") or "solr"
+        )
         self.redis_user = self.redis_user or self._read_config("cache", "user")
         self.redis_password = self.redis_password or self._read_config(
             "cache", "password"
@@ -590,10 +602,6 @@ class ServerConfig(BaseModel):
         """Get the names of the solr core."""
         return self.solr_core, "latest"
 
-    def get_core_url(self, core: str) -> str:
-        """Get the url for a specific solr core."""
-        return f"{self.solr_url}/solr/{core}"
-
     @property
     def solr_url(self) -> str:
         """Construct the url to the solr server."""
@@ -604,19 +612,17 @@ class ServerConfig(BaseModel):
             return f"http://{url}"
         return url
 
+    def search(self) -> SearchBackend:
+        """The search backend for the configured index.
+
+        Made on every call, it is a light object; the settings it reads can
+        change at runtime (tests do that).
+        """
+        return make_backend(
+            self.search_backend,
+            self.solr_url,
+            Collections(files=self.solr_cores[0], latest=self.solr_cores[1]),
+        )
+
     def _get_solr_fields(self) -> List[str]:
-        url = f"{self.get_core_url(self.solr_cores[-1])}/schema/fields"
-        fields: List[str] = []
-        try:
-            for entry in requests.get(url, timeout=5).json().get("fields", []):
-                if entry["type"] in ("extra_facet", "text_general") and entry[
-                    "name"
-                ] not in ("file_name", "file", "file_no_version"):
-                    fields.append(entry["name"])
-        except (
-            requests.exceptions.ConnectionError,
-            requests.exceptions.Timeout,
-            requests.exceptions.JSONDecodeError,
-        ) as error:  # pragma: no cover
-            logger.error("Connection to %s failed: %s", url, error)  # pragma: no cover
-        return fields
+        return self.search().list_fields()

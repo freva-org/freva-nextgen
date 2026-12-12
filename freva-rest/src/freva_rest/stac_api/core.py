@@ -1,6 +1,7 @@
 import fnmatch
 import json
 import sys
+from dataclasses import replace
 from typing import (
     Any,
     AsyncGenerator,
@@ -19,8 +20,25 @@ from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 
 from freva_rest.config import ServerConfig
-from freva_rest.databrowser_api import Solr
 from freva_rest.logger import logger
+from freva_rest.search import (
+    FIRST_PAGE,
+    SEQ,
+    And,
+    Contains,
+    Exists,
+    Node,
+    Not,
+    Or,
+    Period,
+    Phrase,
+    Range,
+    SearchBackend,
+    SearchRequest,
+    Shape,
+    SortKey,
+)
+from freva_rest.search.query import fields_of
 from freva_rest.utils.stac_assets import (
     AssetContext,
     build_collection_assets,
@@ -66,8 +84,7 @@ DEFAULT_COLLECTION_AXIS: Final[str] = COLLECTION_AXIS_HIERARCHY[0]
 
 
 class STACAPI:
-    """STAC API implementation for the Freva and at
-    the moment only with Solr Backend.
+    """STAC API implementation for the Freva.
 
     Explanation about the structure:
     In this implementation we consider a configurable facet (by default
@@ -93,7 +110,6 @@ class STACAPI:
     ) -> None:
         self.config = config
         self.uniq_key = uniuq_key
-        self.solr_object = Solr(config, multi_version=False)
         self.stacapi_query = query
         self.limit = limit
         self.token = token
@@ -173,7 +189,7 @@ class STACAPI:
 
     def _map_collection_field(self, field: str) -> str:
         """
-        Map a STAC queryable property name to its Solr field.
+        Map a STAC queryable property name to its search field.
         """
         if field == "collection":
             return self.collection_axis
@@ -181,17 +197,18 @@ class STACAPI:
             return self.uniq_key
         return field
 
-    def _escape_solr_value(self, value: str) -> str:
-        """Escape Solr query-syntax characters in a literal value."""
-        escaped = value
-        for char in self.solr_object.escape_chars:
-            escaped = escaped.replace(char, f"\\{char}")
-        return escaped
+    @property
+    def backend(self) -> SearchBackend:
+        """The search backend."""
+        return self.config.search()
 
-    def _collection_fq(self, collection_id: str) -> str:
-        """Build a quoted, escaped Solr filter for one collection id on the
-        active axis."""
-        return f'{self.collection_axis}:"{self._escape_solr_value(collection_id)}"'
+    def _collection_filter(self, collection_id: str) -> Node:
+        """Exact match of one collection id on the active axis."""
+        return Phrase(self.collection_axis, collection_id)
+
+    def _collections_filter(self, collection_ids: List[str]) -> Node:
+        """Any of the collection ids on the active axis."""
+        return Or(*(self._collection_filter(c) for c in collection_ids))
 
     async def _resolved_visible(self) -> Optional[List[str]]:
         """
@@ -204,7 +221,7 @@ class STACAPI:
         return await self.get_all_collection_facets()
 
     # IMPORTANT: Upper bound on how many concrete collections a visibility filter may
-    # expand to, to avoid building a huge Solr OR filter (and very long pagination URLs)
+    # expand to, to avoid building a huge OR filter (and very long pagination URLs)
     # from a broad glob.
     MAX_VISIBLE_COLLECTIONS_EXPANSION: Final[int] = 1000
 
@@ -327,31 +344,18 @@ class STACAPI:
             **query,
         )
 
-    async def _set_solr_query(self) -> None:
-        """
-        Set the Solr query for the STAC API.
-        """
-        self.solr_object.configure_base_search()
-
     async def get_all_collection_facets(self) -> List[str]:
         """
-        Get all collection-defining facet values from Solr.
+        Get all collection-defining facet values from the search index.
         """
-        await self._set_solr_query()
-        self.solr_object.set_query_params(
-            facet_field=[self.collection_axis], rows=self.batch_size
+        response = await self.backend.search(
+            SearchRequest(facets=(self.collection_axis,), rows=0)
         )
-        async with self.solr_object._session_get() as res:
-            _, search = res
-        facets = (
-            search.get("facet_counts", {})
-            .get("facet_fields", {})
-            .get(self.collection_axis, [])
-        )
-        if facets == []:  # pragma: no cover
-            logger.error("No collection facets found in Solr response.")
+        facets = response.facets.get(self.collection_axis, [])
+        if not facets:  # pragma: no cover
+            logger.error("No collection facets found in the search response.")
             return []
-        return self._apply_visibility(cast(List[str], facets[::2]))
+        return self._apply_visibility([value for value, _ in facets])
 
     async def store_results(
         self,
@@ -514,17 +518,15 @@ class STACAPI:
         Fetch optional collection-level metadata from one representative
         file document of the collection.
         """
-        await self._set_solr_query()
-        self.solr_object.set_query_params(
-            fl=list(self._COLLECTION_META_FIELDS),
-            fq=[self._collection_fq(collection_id)],
-            sort="_version_ desc",
-            rows=1,
+        response = await self.backend.search(
+            SearchRequest(
+                fields=self._COLLECTION_META_FIELDS,
+                filters=(self._collection_filter(collection_id),),
+                sort=(SortKey(SEQ, descending=True),),
+                rows=1,
+            )
         )
-        async with self.solr_object._session_get() as res:
-            _, search = res
-        docs = search.get("response", {}).get("docs", [])
-        return docs[0] if docs else {}
+        return response.docs[0] if response.docs else {}
 
     async def get_collection(
         self, collection_id: str, *, verify_exists: bool = True
@@ -760,10 +762,10 @@ class STACAPI:
         result: Dict[str, Any],
         collection_id: str,
     ) -> Item:
-        """Create a STAC item from the Solr doc."""
+        """Create a STAC item from a search result document."""
         collection_id = collection_id.lower()
         id = result.get(self.uniq_key, "")
-        item_id = str(result.get("_version_"))
+        item_id = str(result.get(SEQ))
         bbox = result.get("bbox")
         if bbox:
             try:
@@ -857,7 +859,7 @@ class STACAPI:
         return item
 
     def _validate_pagination_token(self, token: Optional[str], context_id: str) -> None:
-        """Validate a pagination token's context without touching Solr.
+        """Validate a pagination token's context without searching.
 
         A token is ``"<direction>:<context>:<pivot>"``. Reject tokens minted
         for a different scope (collection id or ``"search"``) so a copied or
@@ -871,9 +873,28 @@ class STACAPI:
                     detail=("Pagination token does not match this request context."),
                 )
 
+    def _item_fields(self) -> Tuple[str, ...]:
+        """The fields of a STAC item."""
+        return (
+            self.uniq_key,
+            *self.config.solr_fields,
+            "time",
+            "bbox",
+            SEQ,
+            "fs_type",
+        )
+
+    @staticmethod
+    def _pivot(value: str) -> Optional[int]:
+        """The sequence number a pagination token points to, if valid."""
+        try:
+            return int(value)
+        except ValueError:
+            return None
+
     async def _paginated_items_search(
         self,
-        filters: List[str],
+        filters: List[Node],
         limit: int,
         token: Optional[str],
         base_url: str,
@@ -889,55 +910,49 @@ class STACAPI:
         curr_query_count = 0
         has_prev = False
         has_next = False
-
-        await self._set_solr_query()
-
-        # Setup basic query parameters
-        self.solr_object.set_query_params(
-            facet_field=self.config.solr_fields + ["time", "bbox"],
-            fl=[self.uniq_key]
-            + self.config.solr_fields
-            + ["time", "bbox", "_version_", "fs_type"],
-            sort="_version_ asc,file asc",
-            fq=filters,
-            rows=0,
-        )
+        sort: Tuple[SortKey, ...] = (SortKey(SEQ), SortKey("file"))
 
         # Get total count before pagination
-        async with self.solr_object._session_get() as res:
-            _, search = res
-        before_pagination_count = search.get("response", {}).get("numFound", 0)
+        counted = await self.backend.search(
+            SearchRequest(filters=tuple(filters), rows=0)
+        )
+        before_pagination_count = counted.total
 
         # Handle pagination token
         if token and ":" in token:
             direction, token_context, pivot_id = token.split(":", 2)
             # re-check defensively
             self._validate_pagination_token(token, context_id)
-            if direction == "next":
-                filters.append(f"_version_:{{{pivot_id} TO *}}")
-            if direction == "prev":
-                filters.append(f"_version_:{{* TO {pivot_id}}}")
-                self.solr_object.set_query_params(sort="_version_ desc,file asc")
+            pivot = self._pivot(pivot_id)
+            if pivot is None:
+                # a token that points nowhere pages an empty set
+                filters.append(Or())
+            elif direction == "next":
+                filters.append(Range(SEQ, lower=pivot, include_lower=False))
+            elif direction == "prev":
+                filters.append(Range(SEQ, upper=pivot, include_upper=False))
+                sort = (SortKey(SEQ, descending=True), SortKey("file"))
 
-        # Update query with pagination filters
-        self.solr_object.set_query_params(
-            fq=filters, cursorMark="*", rows=self.batch_size
+        request = SearchRequest(
+            filters=tuple(filters),
+            fields=self._item_fields(),
+            sort=sort,
+            rows=self.batch_size,
+            cursor=FIRST_PAGE,
         )
 
         yield '{"type":"FeatureCollection","features":['
 
-        while items_returned < limit:
-            async with self.solr_object._session_get() as res:
-                _, results = res
-
-            docs = results.get("response", {}).get("docs", [])
-            if not docs:
+        while items_returned < limit and request.cursor is not None:
+            response = await self.backend.search(request)
+            curr_query_count = response.total
+            if not response.docs:
                 break
 
-            for doc in docs:
+            for doc in response.docs:
                 if items_returned >= limit:
                     break
-                item_id = str(doc.get("_version_"))
+                item_id = str(doc.get(SEQ))
                 if items_returned == 0:
                     first_item_id = item_id
                 last_item_id = item_id
@@ -957,11 +972,8 @@ class STACAPI:
                 yield text
                 items_returned += 1
 
-            next_cursor_mark = results.get("nextCursorMark")
-            if next_cursor_mark is None:
-                break  # pragma: no cover
-            self.solr_object.set_query_params(cursorMark=str(next_cursor_mark))
-            curr_query_count = results.get("response", {}).get("numFound", 0)
+            # no next cursor: no more pages, and the loop ends
+            request = replace(request, cursor=response.next_cursor)
 
         yield '],"links":['
 
@@ -977,7 +989,7 @@ class STACAPI:
         # illustration of the pagination links variables:
         # We consider we have 3 items with limit=1 which we would have 3
         # pages in total as a result.
-        # Each Item has a unique _version_ field which is used to
+        # Each Item has a unique sequence number (SEQ) which is used
         # as pivot for the pagination.
         #
         # Next links: forward paging
@@ -1077,23 +1089,11 @@ class STACAPI:
         base_params.update(self._scoping_params())
         base_url = self._stac_base() + (f"/collections/{collection_id}/items")
 
-        filters = [self._collection_fq(collection_id)]
+        filters: List[Node] = [self._collection_filter(collection_id)]
 
         # handle bbox and datetime parameters:
-        if datetime:
-            if "/" in datetime:
-                start, end = datetime.split("/", 1)
-                if start and end:
-                    filters.append(f"time:[{start} TO {end}]")
-            else:
-                filters.append(f"time:[{datetime} TO *]")
-        if bbox:
-            coords = [float(c) for c in bbox.split(",")]
-            minx, miny, maxx, maxy = coords
-            bbox_fq = (
-                "{{!field f=bbox}}Intersects(ENVELOPE({minx},{maxx},{maxy},{miny}))"
-            ).format(minx=minx, maxx=maxx, maxy=maxy, miny=miny)
-            filters.append(bbox_fq)
+        filters.extend(self._datetime_filter(datetime))
+        filters.extend(self._bbox_filter(bbox))
 
         async for chunk in self._paginated_items_search(
             filters, limit, token, base_url, base_params, collection_id
@@ -1103,25 +1103,23 @@ class STACAPI:
     async def get_collection_item(self, collection_id: str, item_id: str) -> Item:
         """Get a specific item from a collection."""
         await self._assert_collection_visible(collection_id)
-        await self._set_solr_query()
-
-        # Set all parameters at once
-        self.solr_object.set_query_params(
-            facet_field=self.config.solr_fields + ["time", "bbox"],
-            fl=[self.uniq_key]
-            + self.config.solr_fields
-            + ["time", "bbox", "_version_", "fs_type"],
-            sort="_version_ asc,file asc",
-            fq=[
-                self._collection_fq(collection_id),
-                f"_version_:{item_id}",
-            ],
-            rows=1,
-        )
-
-        async with self.solr_object._session_get() as res:
-            _, search = res
-        docs = search.get("response", {}).get("docs", [])
+        try:
+            seq = int(item_id)
+        except ValueError:
+            seq = None
+        docs = []
+        if seq is not None:
+            response = await self.backend.search(
+                SearchRequest(
+                    filters=(
+                        self._collection_filter(collection_id),
+                        Phrase(SEQ, seq),
+                    ),
+                    fields=self._item_fields(),
+                    rows=1,
+                )
+            )
+            docs = response.docs
         if not docs:
             raise HTTPException(
                 status_code=404,
@@ -1130,15 +1128,40 @@ class STACAPI:
         item = await self.create_stac_item(docs[0], collection_id)
         return item
 
-    def _parse_cql2_filter(self, filter_expr: Dict[str, Any]) -> List[str]:
+    def _datetime_filter(self, datetime: Optional[str]) -> List[Node]:
+        """The filter of the STAC ``datetime`` parameter."""
+        if not datetime:
+            return []
+        if "/" in datetime:
+            start, end = datetime.split("/", 1)
+            return [Range("time", start, end)] if start and end else []
+        return [Range("time", lower=datetime)]
+
+    @staticmethod
+    def _bbox_filter(bbox: Optional[str]) -> List[Node]:
+        """The filter of the STAC ``bbox`` parameter: minx,miny,maxx,maxy."""
+        if not bbox:
+            return []
+        minx, miny, maxx, maxy = (float(c) for c in bbox.split(","))
+        return [Shape(minx, maxx, miny, maxy)]
+
+    def _cql2_property(self, arg: Any) -> Optional[str]:
+        """The field a CQL2 ``{"property": ...}`` argument refers to."""
+        if isinstance(arg, dict) and arg.get("property"):
+            return self._map_collection_field(str(arg["property"]))
+        return None
+
+    def _parse_cql2_filter(self, filter_expr: Dict[str, Any]) -> List[Node]:
         """
-        Parse CQL2-JSON filter expression and convert to Solr query filters.
-        TODO: when we have multiple backend support, we need to
-        implement this method for each backend.
+        Parse a CQL2-JSON filter expression into search filters.
 
         Attention: All of the operators are coming from the STAC API
         CQL2-JSON specification, see:
         https://github.com/stac-api-extensions/filter
+
+        Expressions that don't map to a usable predicate (unknown operator,
+        missing args, ...) give no filter. Invalid field names or values
+        raise ``ValueError``.
 
         Parameters
         ----------
@@ -1147,8 +1170,8 @@ class STACAPI:
 
         Returns
         -------
-        List[str]
-            List of Solr filter queries
+        List[Node]
+            The filters, at most one.
         """
         if not isinstance(filter_expr, dict) or "op" not in filter_expr:
             return []
@@ -1157,109 +1180,62 @@ class STACAPI:
         args = filter_expr.get("args", [])
 
         # Logical operators
-        if op == "and":
-            sub_filters = []
+        if op in ("and", "or"):
+            sub_filters: List[Node] = []
             for arg in args:
                 if isinstance(arg, dict) and "op" in arg:
                     sub_filters.extend(self._parse_cql2_filter(arg))
-            return [f"({' AND '.join(sub_filters)})"] if sub_filters else []
+            if not sub_filters:
+                return []
+            return [And(*sub_filters) if op == "and" else Or(*sub_filters)]
 
-        elif op == "or":
-            sub_filters = []
-            for arg in args:
-                if isinstance(arg, dict) and "op" in arg:
-                    sub_filters.extend(self._parse_cql2_filter(arg))
-            return [f"({' OR '.join(sub_filters)})"] if sub_filters else []
-
-        elif op == "not":
+        if op == "not":
             if len(args) == 1 and isinstance(args[0], dict) and "op" in args[0]:
                 sub_filter = self._parse_cql2_filter(args[0])
                 if sub_filter:
-                    return [f"-({sub_filter[0]})"]
+                    return [Not(sub_filter[0])]
             return []
 
         # Comparison operators
-        elif op in ["=", "eq"]:
+        if op in ("=", "eq", "<>", "!=", "neq"):
             if len(args) == 2:
-                prop = args[0]
+                field = self._cql2_property(args[0])
                 value = args[1]
-                if isinstance(prop, dict) and prop.get("property"):
-                    field = self._map_collection_field(prop["property"])
-
-                    # Escape special characters in value
-                    if isinstance(value, str):
-                        escaped_value = value
-                        for char in self.solr_object.escape_chars:
-                            escaped_value = escaped_value.replace(char, f"\\{char}")
-                        return [f'{field}:"{escaped_value}"']
-                    else:
-                        return [f"{field}:{value}"]
+                if field and isinstance(value, (str, int, float, bool)):
+                    node: Node = Phrase(field, value)
+                    return [node if op in ("=", "eq") else Not(node)]
             return []
 
-        elif op in ["<>", "!=", "neq"]:
+        bounds = {
+            "<": ("upper", False),
+            "lt": ("upper", False),
+            "<=": ("upper", True),
+            "lte": ("upper", True),
+            ">": ("lower", False),
+            "gt": ("lower", False),
+            ">=": ("lower", True),
+            "gte": ("lower", True),
+        }
+        if op in bounds:
             if len(args) == 2:
-                prop = args[0]
+                field = self._cql2_property(args[0])
                 value = args[1]
-                if isinstance(prop, dict) and prop.get("property"):
-                    field = self._map_collection_field(prop["property"])
-
-                    if isinstance(value, str):
-                        escaped_value = value
-                        for char in self.solr_object.escape_chars:
-                            escaped_value = escaped_value.replace(char, f"\\{char}")
-                        return [f'-{field}:"{escaped_value}"']
-                    else:
-                        return [f"-{field}:{value}"]
+                if field and isinstance(value, (str, int, float)):
+                    side, inclusive = bounds[op]
+                    if side == "upper":
+                        return [Range(field, upper=value, include_upper=inclusive)]
+                    return [Range(field, lower=value, include_lower=inclusive)]
             return []
 
-        elif op in ["<", "lt"]:
-            if len(args) == 2:
-                prop = args[0]
-                value = args[1]
-                if isinstance(prop, dict) and prop.get("property"):
-                    field = self._map_collection_field(prop["property"])
-                    return [f"{field}:{{* TO {value}}}"]
-            return []
-
-        elif op in ["<=", "lte"]:
-            if len(args) == 2:
-                prop = args[0]
-                value = args[1]
-                if isinstance(prop, dict) and prop.get("property"):
-                    field = self._map_collection_field(prop["property"])
-                    return [f"{field}:[* TO {value}]"]
-            return []
-
-        elif op in [">", "gt"]:
-            if len(args) == 2:
-                prop = args[0]
-                value = args[1]
-                if isinstance(prop, dict) and prop.get("property"):
-                    field = self._map_collection_field(prop["property"])
-                    return [f"{field}:{{{value} TO *}}"]
-            return []
-
-        elif op in [">=", "gte"]:
-            if len(args) == 2:
-                prop = args[0]
-                value = args[1]
-                if isinstance(prop, dict) and prop.get("property"):
-                    field = self._map_collection_field(prop["property"])
-                    return [f"{field}:[{value} TO *]"]
-            return []
-
-        elif op == "isNull":
+        if op == "isNull":
             if len(args) == 1:
-                prop = args[0]
-                if isinstance(prop, dict) and prop.get("property"):
-                    field = self._map_collection_field(
-                        prop["property"]
-                    )  # pragma: no cover
-                    return [f"-{field}:[* TO *]"]
+                field = self._cql2_property(args[0])
+                if field:
+                    return [Not(Exists(field))]
             return []
 
         # Spatial operators
-        elif op == "s_intersects":
+        if op == "s_intersects":
             if len(args) == 2:
                 prop = args[0]
                 geom = args[1]
@@ -1268,51 +1244,35 @@ class STACAPI:
                         coordinates = geom.get("coordinates") or [[]]
                         coords = coordinates[0] if coordinates else []
                         if len(coords) >= 4:
-                            # Convert to bbox for Solr
-                            lons = [c[0] for c in coords[:-1]]
-                            lats = [c[1] for c in coords[:-1]]
-                            minx, maxx = min(lons), max(lons)
-                            miny, maxy = min(lats), max(lats)
-                            bbox_str = f"ENVELOPE({minx},{maxx},{maxy},{miny})"
-                            return [f"{{!field f=bbox}}Intersects({bbox_str})"]
+                            lons = [float(c[0]) for c in coords[:-1]]
+                            lats = [float(c[1]) for c in coords[:-1]]
+                            return [Shape(min(lons), max(lons), min(lats), max(lats))]
             return []
 
         # Temporal operators
-        elif op == "t_after":
+        if op in ("t_after", "t_before"):
             if len(args) == 2:
                 prop = args[0]
                 timestamp = args[1]
                 if isinstance(prop, dict) and prop.get("property") == "datetime":
                     if isinstance(timestamp, dict) and "timestamp" in timestamp:
-                        ts = timestamp["timestamp"]
-                        return [f"time:{{{ts} TO *}}"]
-                    elif isinstance(timestamp, str):
-                        return [f"time:{{{timestamp} TO *}}"]
+                        timestamp = timestamp["timestamp"]
+                    if isinstance(timestamp, str):
+                        if op == "t_after":
+                            return [Range("time", lower=timestamp, include_lower=False)]
+                        return [Range("time", upper=timestamp, include_upper=False)]
             return []
 
-        elif op == "t_before":
-            if len(args) == 2:
-                prop = args[0]
-                timestamp = args[1]
-                if isinstance(prop, dict) and prop.get("property") == "datetime":
-                    if isinstance(timestamp, dict) and "timestamp" in timestamp:
-                        ts = timestamp["timestamp"]
-                        return [f"time:{{* TO {ts}}}"]
-                    elif isinstance(timestamp, str):
-                        return [f"time:{{* TO {timestamp}}}"]
-            return []
-
-        elif op == "t_during":
+        if op == "t_during":
             if len(args) == 2:
                 prop = args[0]
                 interval = args[1]
                 if isinstance(prop, dict) and prop.get("property") == "datetime":
                     if isinstance(interval, dict) and "interval" in interval:
-                        start, end = interval["interval"]
-                        return [f"{{!field f=time op=Intersects}}[{start} TO {end}]"]
-                    elif isinstance(interval, list) and len(interval) == 2:
+                        interval = interval["interval"]
+                    if isinstance(interval, list) and len(interval) == 2:
                         start, end = interval
-                        return [f"{{!field f=time op=Intersects}}[{start} TO {end}]"]
+                        return [Period(str(start), str(end))]
             return []
 
         return []
@@ -1345,7 +1305,7 @@ class STACAPI:
         # 1. A filter that is not valid JSON is a 400.
         # 2. A filter that is valid JSON but does not map to a usable predicate
         # (unknown operator, missing args, unknown property, ...) is silently
-        # ignored by _parse_cql2_filter (returns no Solr filter), so such a
+        # ignored by _parse_cql2_filter (returns no filter), so such a
         # request still succeeds
         if filter:
             if isinstance(filter, str):
@@ -1408,7 +1368,7 @@ class STACAPI:
                     ),
                 )
 
-        filters: List[str] = []
+        filters: List[Node] = []
 
         # CQL2 filter handling
         if filter:
@@ -1425,67 +1385,43 @@ class STACAPI:
                 raise HTTPException(status_code=400, detail=f"Invalid CQL2 filter: {e}")
 
         # standard filters if CQL2 didn't handle them
-        axis_prefix = f"{self.collection_axis}:"
-        has_collection_filter = any(axis_prefix in f for f in filters)
-        has_id_filter = any(f"{self.uniq_key}:" in f for f in filters)
-        has_time_filter = any("time:" in f for f in filters)
-        has_bbox_filter = any("bbox" in f for f in filters)
+        cql2_fields = frozenset().union(*(fields_of(f) for f in filters))
+        has_collection_filter = self.collection_axis in cql2_fields
+        has_id_filter = self.uniq_key in cql2_fields
+        has_time_filter = "time" in cql2_fields
+        has_bbox_filter = "bbox" in cql2_fields
 
         # Collection filter
         if collection_list and not has_collection_filter:
-            collection_filter = " OR ".join(
-                [self._collection_fq(coll) for coll in collection_list]
-            )
-            filters.append(f"({collection_filter})")
+            filters.append(self._collections_filter(collection_list))
 
         # Visibility filter
         if resolved_visible and not collection_list:
-            visible_filter = " OR ".join(
-                [self._collection_fq(coll) for coll in resolved_visible]
-            )
-            filters.append(f"({visible_filter})")
+            filters.append(self._collections_filter(resolved_visible))
 
         # IDs filter
         if ids_list and not has_id_filter:
-            ids_filter = " OR ".join(
-                [f'{self.uniq_key}:"{item_id}"' for item_id in ids_list]
-            )
-            filters.append(f"({ids_filter})")
+            filters.append(Or(*(Phrase(self.uniq_key, i) for i in ids_list)))
 
         # Free text search filter
-        if q_terms:
-            text_fields = self.config.solr_fields
-            q_filters: List[str] = []
-            for term in q_terms:
-                field_queries: List[str] = []
-                for field in text_fields:
-                    escaped_term = term.replace(":", "\\:").replace(" ", "\\ ")
-                    field_queries.append(f"{field}:*{escaped_term}*")
-                if field_queries:
-                    q_filters.append(f"({' OR '.join(field_queries)})")
-            if q_filters:
-                filters.append(f"({' OR '.join(q_filters)})")
+        if q_terms and self.config.solr_fields:
+            filters.append(
+                Or(
+                    *(
+                        Contains(field, term)
+                        for term in q_terms
+                        for field in self.config.solr_fields
+                    )
+                )
+            )
 
         # Datetime filter
-        if datetime and not has_time_filter:
-            if "/" in datetime:
-                start, end = datetime.split("/", 1)
-                if start and end:
-                    filters.append(f"time:[{start} TO {end}]")
-            else:
-                filters.append(f"time:[{datetime} TO *]")  # pragma: no cover
+        if not has_time_filter:
+            filters.extend(self._datetime_filter(datetime))
 
         # Bbox filter
-        if bbox and not has_bbox_filter:
-            coords = [float(c) for c in bbox.split(",")]
-            minx, miny, maxx, maxy = coords
-            bbox_fq = (
-                "{{!field f=bbox}}Intersects(ENVELOPE({minx},{maxx},{maxy},{miny}))"
-            ).format(minx=minx, maxx=maxx, maxy=maxy, miny=miny)
-            filters.append(bbox_fq)
-
-        if not filters:
-            filters = ["*:*"]
+        if not has_bbox_filter:
+            filters.extend(self._bbox_filter(bbox))
 
         async for chunk in self._paginated_items_search(
             filters, limit, token, base_url, base_params, "search"
@@ -1548,40 +1484,24 @@ class STACAPI:
         Enumerate facet values for the queryables schema.
         """
         try:
-            await self._set_solr_query()
-
             # Scope the facet enumeration to the visible collections, mirroring
             # the filter the search endpoint applies to items.
             resolved_visible = await self._resolved_visible()
-            fq: List[str] = []
+            filters: Tuple[Node, ...] = ()
             if resolved_visible:
-                fq.append(
-                    "("
-                    + " OR ".join(
-                        self._collection_fq(coll) for coll in resolved_visible
-                    )
-                    + ")"
+                filters = (self._collections_filter(resolved_visible),)
+            response = await self.backend.search(
+                SearchRequest(
+                    filters=filters,
+                    facets=tuple(self.config.solr_fields),
+                    rows=0,
                 )
-
-            self.solr_object.set_query_params(
-                facet_field=self.config.solr_fields,
-                fq=fq,
-                rows=0,
             )
-            async with self.solr_object._session_get() as res:
-                _, search = res
-
-            facet_fields = search.get("facet_counts", {}).get("facet_fields", {})
             facet_values: Dict[str, List[str]] = {}
-            for facet_name, facet_data in facet_fields.items():
-                if isinstance(facet_data, list) and len(facet_data) > 1:
-                    values = [
-                        str(facet_data[i])
-                        for i in range(0, len(facet_data), 2)
-                        if facet_data[i + 1] > 0
-                    ]
-                    if values:
-                        facet_values[facet_name] = values
+            for facet_name, counts in response.facets.items():
+                values = [value for value, count in counts if count > 0]
+                if values:
+                    facet_values[facet_name] = values
 
             return facet_values
         except Exception as e:  # pragma: no cover

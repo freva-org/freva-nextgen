@@ -79,7 +79,9 @@ def _run_server(port: int) -> None:
     reset_loggers(logging.ERROR)
     for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
         logging_config["loggers"][name]["level"] = "ERROR"
-    with mock.patch("freva_rest.databrowser_api.endpoints.Solr.batch_size", 3):
+    with mock.patch(
+        "freva_rest.databrowser_api.endpoints.DatabrowserSearch.batch_size", 3
+    ):
         with mock.patch(
             "freva_rest.databrowser_api.endpoints.server_config.proxy",
             f"http://localhost:{port}",
@@ -234,7 +236,6 @@ def stac_module() -> Iterator[object]:
     """
     overridden = [
         "freva_rest.config",
-        "freva_rest.databrowser_api",
         "freva_rest.logger",
         "freva_rest.utils",
         "freva_rest.utils.stac_utils",
@@ -249,20 +250,6 @@ def stac_module() -> Iterator[object]:
     cfg = types.ModuleType("freva_rest.config")
     cfg.ServerConfig = type("ServerConfig", (), {})
     sys.modules["freva_rest.config"] = cfg
-
-    db = types.ModuleType("freva_rest.databrowser_api")
-    db.Solr = type(
-        "Solr",
-        (),
-        {
-            "__init__": lambda self, *a, **k: None,
-            "escape_chars": (
-                "+", "-", "&&", "||", "!", "(", ")", "{", "}", "[", "]",
-                "^", "~", ":", "/",
-            ),
-        },
-    )
-    sys.modules["freva_rest.databrowser_api"] = db
 
     lg = types.ModuleType("freva_rest.logger")
     lg.logger = logging.getLogger("stac-test")
