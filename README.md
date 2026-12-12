@@ -109,7 +109,7 @@ Python version of your choice:
 just test                  # all suites, then the combined coverage report
 just test client           # one suite
 just test rest -k flavour  # pytest arguments after the suite
-PY=3.11 just test client   # another Python
+PY=3.14 just test client   # another Python
 just test-all client       # every supported Python
 just check                 # lint, types and all tests, as CI runs them
 ```

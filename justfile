@@ -15,7 +15,7 @@
 # is mounted, so edits apply without a rebuild; a change to a pyproject.toml
 # or to dev-env/Containerfile gets a fresh image on the next run.
 #
-#   PY=3.11 just test client        another Python version
+#   PY=3.14 just test client        another Python version
 #   FREVA_DATA_DIR=/data just dev   which host files rest and the loader see
 #   just test rest -k flavour       pytest arguments after the suite
 #   COMPOSE=podman-compose just dev podman instead of docker
@@ -31,7 +31,7 @@ set positional-arguments
 compose := env("COMPOSE", "docker compose")
 export PY := env("PY", "3.13")
 export DEPS_HASH := `cat freva-rest/pyproject.toml freva-client/pyproject.toml freva-data-portal-worker/pyproject.toml dev-env/Containerfile dev-env/entrypoint.sh | sha256sum | cut -c1-12`
-versions := "3.10 3.11 3.12 3.13"
+versions := "3.12 3.13 3.14 3.15"
 dc := compose + " -f dev-env/docker-compose.yaml"
 engine := if compose =~ "podman" { "podman" } else { "docker" }
 
@@ -69,7 +69,7 @@ default:
     @echo
     @echo "  freva-rest  http://localhost:7777/api/freva-nextgen/help  (just dev)"
     @echo "  keycloak    http://localhost:8080  (admin: keycloak / secret, you: ${USER:-$(id -un)} / secret)"
-    @echo "  python      {{ PY }}  (PY=3.11 just ...)"
+    @echo "  python      {{ PY }}  (PY=3.14 just ...)"
 
 # --- setup ------------------------------------------------------------------
 

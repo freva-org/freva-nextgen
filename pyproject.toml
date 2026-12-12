@@ -43,7 +43,7 @@ filterwarnings = ["ignore::UserWarning"]
 [tool.ruff]
 # The limit flake8 enforced (and black's default, which the code follows).
 line-length = 88
-target-version = "py39"
+target-version = "py312"
 src = ["freva-rest/src", "freva-client/src", "freva-data-portal-worker/src"]
 extend-exclude = ["dev-env/config", "docs/build"]
 
