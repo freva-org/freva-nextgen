@@ -154,13 +154,13 @@ jobs:
       fail-fast: false
       matrix:
         suite: [client, portal, rest, integration]
-        python: ["3.10", "3.11", "3.12", "3.13"]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
         exclude:
           - {suite: rest, python: "3.11"}
           - {suite: rest, python: "3.12"}
-          - {suite: integration, python: "3.10"}
           - {suite: integration, python: "3.11"}
-          - {suite: integration, python: "3.12"}
+          - {suite: integration, python: "3.11"}
+          - {suite: integration, python: "3.13"}
     steps:
       - name: Skip unless needed
         id: needed

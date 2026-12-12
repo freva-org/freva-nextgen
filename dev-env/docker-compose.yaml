@@ -32,9 +32,13 @@ x-dev-image: &dev-image
     - ..:/src:z
   init: true
   environment: &dev-env
-    # The justfile may run the container as your uid, which has no passwd
-    # entry in the image; getpass.getuser() then falls back to $USER.
+    # The user name inside the container (getpass.getuser() reads $USER);
+    # dev-env/entrypoint.sh gives it a passwd entry.
     USER: ${USER:-freva}
+    # Your ids on the host, for that passwd entry when the container runs
+    # as root; the justfile sets them (not under rootless podman).
+    HOST_UID: ${HOST_UID:-}
+    HOST_GID: ${HOST_GID:-}
     API_CONFIG: /src/dev-env/api_config.toml
     API_OIDC_DISCOVERY_URL: http://localhost:8080/realms/freva/.well-known/openid-configuration
     API_OIDC_CLIENT_ID: freva
@@ -59,13 +63,16 @@ services:
     volumes:
       - ./config/certs:/certs
       - ./config/keycloak/import:/opt/keycloak/data/import:z
+    # The host ports can be moved with FREVA_<NAME>_PORT. Set to empty, as
+    # the justfile does for the test stack, they become random free ports:
+    # the tests reach the services through the shared namespace anyway.
     ports:
-      - "8080:8080"    # keycloak
-      - "8443:8443"
-      - "8983:8983"    # solr
-      - "6379:6379"    # redis
-      - "27017:27017"  # mongodb
-      - "7777:7777"    # freva-rest from `just dev`
+      - "${FREVA_KEYCLOAK_PORT-8080}:8080"
+      - "${FREVA_KEYCLOAK_TLS_PORT-8443}:8443"
+      - "${FREVA_SOLR_PORT-8983}:8983"
+      - "${FREVA_REDIS_PORT-6379}:6379"
+      - "${FREVA_MONGO_PORT-27017}:27017"
+      - "${FREVA_REST_PORT-7777}:7777"  # freva-rest from `just dev`
     command: |
          start-dev
          --hostname-strict=false
@@ -122,15 +129,26 @@ services:
 
   # --- the code under development (profile "dev") ------------------------------
 
-  # freva-rest from the mounted checkout, reloading on edits: just dev
+  # freva-rest and the data-loader from the mounted checkout, reloading on
+  # edits: just dev. Both also see FREVA_DATA_DIR (the justfile defaults it
+  # to your $HOME) read-only at the same path as on the host, so you can
+  # convert your own files: freva-client zarr-utils convert /home/you/x.nc.
+  # The loader runs as root, like the real one, and checks read permission
+  # as you. No SELinux relabelling on that mount (relabelling a home
+  # directory would be destructive): on an SELinux host, point
+  # FREVA_DATA_DIR at a directory labelled for containers. Without the
+  # justfile it falls back to dev-env/config at /mnt/freva-data.
   rest:
     <<: *dev-image
     command: ["just", "rest"]
+    volumes: &dev-volumes
+      - ..:/src:z
+      - ${FREVA_DATA_DIR:-./config}:${FREVA_DATA_DIR:-/mnt/freva-data}:ro
 
-  # The data-loader worker from the mounted checkout: just dev
   loader:
     <<: *dev-image
     command: ["just", "loader"]
+    volumes: *dev-volumes
 
   # Tests and one-off commands: just test, just shell
   dev:

@@ -57,6 +57,21 @@ compose file is `dev-env/docker-compose.yaml`. To use podman:
 COMPOSE=podman-compose just dev
 ```
 
+Log in as yourself: Keycloak knows your user name with the password
+`secret`. To try the data portal on your own files, `just dev` shows
+freva-rest and the data-loader your `$HOME` read-only at the same path
+(another directory: `FREVA_DATA_DIR=/path just dev`):
+
+```console
+freva-client auth --host localhost:7777
+freva-client zarr-utils convert /home/you/data/tas.nc --host localhost:7777
+```
+
+The loader runs as root, like the real one, and checks read permission as
+you, so a file you can't read is refused. On an SELinux host, point
+`FREVA_DATA_DIR` at a directory labelled for containers: a home directory
+is deliberately not relabelled.
+
 Without just, the backing services alone start with
 `docker compose -f dev-env/docker-compose.yaml up -d`, and the server with
 `python run_server.py --config dev-env/api_config.toml --debug --dev -p 7777 -f`.
@@ -98,6 +113,11 @@ PY=3.11 just test client   # another Python
 just test-all client       # every supported Python
 just check                 # lint, types and all tests, as CI runs them
 ```
+
+The tests run against a stack of their own (compose project
+`freva-nextgen-test`), so they don't touch the data of `just dev` and a
+running dev data-loader can't take their jobs. It stays up between runs;
+`just down` stops both stacks.
 
 Each suite writes its own coverage data; `just coverage` combines what ran
 into one report (`coverage_report/`) and checks the 98.5% threshold. CI

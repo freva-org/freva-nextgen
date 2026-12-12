@@ -55,6 +55,24 @@ def load_data() -> None:
         asyncio.run(read_data(core, conf.solr_url))
 
 
+def reset_solr() -> None:
+    """Empty the Solr cores, then load the mock data.
+
+    A session starts from the mock data and nothing else: no user data left
+    by an aborted run, no documents loaded from another checkout path (the
+    mock data's file paths, the Solr ids, are absolute).
+    """
+    conf = ServerConfig(debug=True)
+    for core in conf.solr_cores:
+        res = requests.post(
+            f"{conf.solr_url}/solr/{core}/update?commit=true",
+            json={"delete": {"query": "*:*"}},
+            timeout=30,
+        )
+        res.raise_for_status()
+    load_data()
+
+
 def _run_server(port: int) -> None:
     """Serve the app on ``port``; runs in a daemon thread."""
     logging_config = uvicorn.config.LOGGING_CONFIG
@@ -66,7 +84,7 @@ def _run_server(port: int) -> None:
             "freva_rest.databrowser_api.endpoints.server_config.proxy",
             f"http://localhost:{port}",
         ):
-            load_data()
+            reset_solr()
             uvicorn.run(
                 app,
                 host="0.0.0.0",

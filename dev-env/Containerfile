@@ -41,11 +41,19 @@ RUN python -m pip install --no-build-isolation flit-core appdirs \
       pytest-xdist pytest-timeout coverage \
       ruff codespell mypy pytest-stub IPython
 
+# The entrypoint makes you ($USER) known in the container: the data-loader
+# checks read permission by user name (see the script). As root it uses
+# useradd; as your uid it needs /etc/passwd and /etc/group writable, which
+# they stay: a dev image only.
+COPY dev-env/entrypoint.sh /usr/local/bin/dev-entrypoint
+RUN chmod 0755 /usr/local/bin/dev-entrypoint \
+ && chmod 0666 /etc/passwd /etc/group
+
 # `just <recipe>` in the container runs dev-env/container.just in /src.
 # HOME is writable whichever uid the justfile runs the container as.
 ENV JUST_JUSTFILE=/src/dev-env/container.just \
     JUST_WORKING_DIRECTORY=/src \
     HOME=/tmp
 WORKDIR /src
-ENTRYPOINT []
+ENTRYPOINT ["/usr/local/bin/dev-entrypoint"]
 CMD ["bash"]

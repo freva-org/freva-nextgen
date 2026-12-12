@@ -16,6 +16,7 @@
 # or to dev-env/Containerfile gets a fresh image on the next run.
 #
 #   PY=3.11 just test client        another Python version
+#   FREVA_DATA_DIR=/data just dev   which host files rest and the loader see
 #   just test rest -k flavour       pytest arguments after the suite
 #   COMPOSE=podman-compose just dev podman instead of docker
 #
@@ -29,7 +30,7 @@ set positional-arguments
 
 compose := env("COMPOSE", "docker compose")
 export PY := env("PY", "3.13")
-export DEPS_HASH := `cat freva-rest/pyproject.toml freva-client/pyproject.toml freva-data-portal-worker/pyproject.toml dev-env/Containerfile | sha256sum | cut -c1-12`
+export DEPS_HASH := `cat freva-rest/pyproject.toml freva-client/pyproject.toml freva-data-portal-worker/pyproject.toml dev-env/Containerfile dev-env/entrypoint.sh | sha256sum | cut -c1-12`
 versions := "3.10 3.11 3.12 3.13"
 dc := compose + " -f dev-env/docker-compose.yaml"
 engine := if compose =~ "podman" { "podman" } else { "docker" }
@@ -38,7 +39,27 @@ engine := if compose =~ "podman" { "podman" } else { "docker" }
 # should belong to you. Rootless podman maps container root to you anyway;
 # docker needs to be told. DEV_AS_USER=0 turns it off (rootless docker).
 as_user := env("DEV_AS_USER", if compose =~ "podman" { "0" } else { "1" })
-run := dc + " run --rm" + if as_user == "1" { " --user " + `id -u` + ":" + `id -g` } else { "" }
+user_flag := if as_user == "1" { " --user " + `id -u` + ":" + `id -g` } else { "" }
+
+# Your ids and a host directory for the dev containers: the loader of
+# `just dev` runs as root, like the real one, and checks read permission as
+# $USER with these ids (see dev-env/entrypoint.sh) on the files under
+# FREVA_DATA_DIR, which rest and loader see at the same path as you do. Not
+# under rootless podman, where container root already is you.
+export HOST_UID := if compose =~ "podman" { "" } else { `id -u` }
+export HOST_GID := if compose =~ "podman" { "" } else { `id -g` }
+export FREVA_DATA_DIR := env("FREVA_DATA_DIR", env("HOME", "/tmp"))
+run := dc + " run --rm" + user_flag
+
+# The tests get a stack of their own (compose project freva-nextgen-test),
+# so they neither disturb `just dev` nor see its data: a running dev
+# data-loader would otherwise take the tests' jobs off the shared redis
+# queue. Its host ports are random; the tests reach the services through
+# the shared network namespace. It stays up between runs; `just down`
+# stops it too.
+test_ports := "FREVA_KEYCLOAK_PORT= FREVA_KEYCLOAK_TLS_PORT= FREVA_SOLR_PORT= FREVA_REDIS_PORT= FREVA_MONGO_PORT= FREVA_REST_PORT="
+dc_test := test_ports + " " + compose + " -p freva-nextgen-test -f dev-env/docker-compose.yaml"
+run_test := dc_test + " run --rm" + user_flag
 
 [private]
 default:
@@ -71,10 +92,11 @@ dev: up
 up: certs
     {{ dc }} up -d
 
-# Stop everything
+# Stop everything, the test stack included
 [group('stack')]
 down:
     {{ dc }} --profile dev down
+    {{ dc_test }} --profile dev down
 
 # Show what is running
 [group('stack')]
@@ -95,12 +117,13 @@ shell: up
 
 # Run a suite on $PY: rest, client, portal, integration or all (default): just test rest -k flavour
 [group('tests')]
-test suite="all" *args: up
-    {{ run }} dev just test "$@"
+test suite="all" *args: certs
+    {{ dc_test }} up -d
+    {{ run_test }} dev just test "$@"
 
 # Run a suite on every supported Python version, then list what failed
 [group('tests')]
-test-all suite="all" *args: up
+test-all suite="all" *args: certs
     #!/usr/bin/env bash
     set -uo pipefail
     failed=()
