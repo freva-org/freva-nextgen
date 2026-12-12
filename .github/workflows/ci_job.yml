@@ -198,16 +198,20 @@ jobs:
         if: steps.needed.outputs.run == 'true'
         shell: bash -l {0}
         run: $JUST test ${{ matrix.suite }} --timeout=300
+      # Every job keeps its coverage, whatever its Python version, so the
+      # gate never depends on which versions the matrix runs a suite on.
+      # A missing file fails this job, not the gate three jobs later.
       - name: Keep the coverage data
-        if: steps.needed.outputs.run == 'true' && matrix.python == '3.13'
+        if: steps.needed.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: coverage-${{ matrix.suite }}
+          name: coverage-${{ matrix.suite }}-py${{ matrix.python }}
           path: .coverage-${{ matrix.suite }}
           include-hidden-files: true
+          if-no-files-found: error
           retention-days: 3
       - name: Upload coverage to Codecov
-        if: steps.needed.outputs.run == 'true' && matrix.python == '3.13'
+        if: steps.needed.outputs.run == 'true'
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -226,14 +230,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      # One directory per artifact (no merge-multiple): the jobs of one
+      # suite on different Pythons all wrote a file of the same name.
       - uses: actions/download-artifact@v4
         with:
           pattern: coverage-*
-          merge-multiple: true
+          path: coverage-data
       - name: Combine and check
         run: |
           python -m pip install coverage
-          python -m coverage combine --keep .coverage-*
+          ls coverage-data
+          for suite in client portal rest integration; do
+            ls coverage-data/coverage-"$suite"-py*/.coverage-"$suite" >/dev/null 2>&1 \
+              || { echo "::error::No coverage data from the $suite suite."; exit 1; }
+          done
+          python -m coverage combine --keep coverage-data/*/.coverage-*
           python -m coverage report --fail-under=98.5 --precision=2
 
   build-docker-image:

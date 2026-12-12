@@ -49,6 +49,8 @@ user_flag := if as_user == "1" { " --user " + `id -u` + ":" + `id -g` } else { "
 export HOST_UID := if compose =~ "podman" { "" } else { `id -u` }
 export HOST_GID := if compose =~ "podman" { "" } else { `id -g` }
 export FREVA_DATA_DIR := env("FREVA_DATA_DIR", env("HOME", "/tmp"))
+# freva-rest of `just dev` on localhost:7777 (compose alone leaves it random)
+export FREVA_REST_PORT := env("FREVA_REST_PORT", "7777")
 run := dc + " run --rm" + user_flag
 
 # The tests get a stack of their own (compose project freva-nextgen-test),

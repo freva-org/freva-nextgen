@@ -72,7 +72,10 @@ services:
       - "${FREVA_SOLR_PORT-8983}:8983"
       - "${FREVA_REDIS_PORT-6379}:6379"
       - "${FREVA_MONGO_PORT-27017}:27017"
-      - "${FREVA_REST_PORT-7777}:7777"  # freva-rest from `just dev`
+      # freva-rest from `just dev`. Only the justfile pins it to 7777: a
+      # fixed host port here would block :7777 for everything else on the
+      # host, such as the image smoke test and the docs build in CI.
+      - "${FREVA_REST_PORT:-}:7777"
     command: |
          start-dev
          --hostname-strict=false
