@@ -41,38 +41,40 @@ This is a multi-part repository it contains code for:
 
 
 ### Development Environment
-Various services, such as apache solr are needed to run the rest services system
-in a development environment. Here we set up these services in a containers
-using the `docker-compose` or `podman-compose` command, ensure
-you have `docker-compose` or `podman-compose` installed on your system.
-Then, run the following command:
+Everything runs in containers, driven by [just](https://just.systems) and
+`docker compose` (or `podman-compose`):
 
 ```console
-USER=$(whoami) docker-compose -f dev-env/docker-compose.yaml up -d --remove-orphans
+just setup   # once: certs for the TLS redis and the dev image
+just dev     # the services plus freva-rest on :7777 and the data-loader
 ```
 
-if you use `podman`:
+The checkout is mounted into the containers, so freva-rest and the
+data-loader reload on every edit. `just` alone lists all recipes; the
+compose file is `dev-env/docker-compose.yaml`. To use podman:
 
 ```console
-python -m pip install podman-compose
-USER=$(whoami) podman-compose -f dev-env/docker-compose.yaml up -d --remove-orphans
+COMPOSE=podman-compose just dev
 ```
 
-This will start the required services and containers to create the development
-environment. You can now develop and test the project within this environment.
-
-After the containers are up and running you will need to
-[install the REST server](freva-rest/README.md) and start it
-doing the following:
+Log in as yourself: Keycloak knows your user name with the password
+`secret`. To try the data portal on your own files, `just dev` shows
+freva-rest and the data-loader your `$HOME` read-only at the same path
+(another directory: `FREVA_DATA_DIR=/path just dev`):
 
 ```console
-python run_server.py --config dev-env/api_config.toml --debug --dev -p 7777 -f
+freva-client auth --host localhost:7777
+freva-client zarr-utils convert /home/you/data/tas.nc --host localhost:7777
 ```
 
-The ``--debug`` and ``--dev`` flag will make sure that any changes are loaded.
-You can choose any port you like. Furthermore the ``--dev`` flag will pre
-load any existing test data. If you don't like that simply do not pass the
-``--dev`` flag.
+The loader runs as root, like the real one, and checks read permission as
+you, so a file you can't read is refused. On an SELinux host, point
+`FREVA_DATA_DIR` at a directory labelled for containers: a home directory
+is deliberately not relabelled.
+
+Without just, the backing services alone start with
+`docker compose -f dev-env/docker-compose.yaml up -d`, and the server with
+`python run_server.py --config dev-env/api_config.toml --debug --dev -p 7777 -f`.
 
 
 ### Test users
@@ -90,28 +92,37 @@ The following users are available for log on:
 
 ## Testing
 
-Unit tests, Example notebook tests, type annotations and code style tests
-are done with [tox](https://tox.wiki/en/latest/). To run all tests, linting
-in parallel simply execute the following command:
+There are four suites, one per package plus one where they meet:
+
+| Suite         | Tests in                          | Needs              |
+|---------------|-----------------------------------|--------------------|
+| `client`      | `freva-client/tests`              | nothing            |
+| `portal`      | `freva-data-portal-worker/tests`  | redis              |
+| `rest`        | `freva-rest/tests`                | the services       |
+| `integration` | `tests/integration`               | the services; runs freva-rest and the data-loader together |
+
+Each package's tests import only that package, so the packages could leave
+the monorepo without breaking their tests. They run in a container on the
+Python version of your choice:
 
 ```console
-tox -p 3
+just test                  # all suites, then the combined coverage report
+just test client           # one suite
+just test rest -k flavour  # pytest arguments after the suite
+PY=3.11 just test client   # another Python
+just test-all client       # every supported Python
+just check                 # lint, types and all tests, as CI runs them
 ```
-You can also run the each part alone, for example to only check the code style:
 
-```console
-tox -e lint
-```
-available options are ``lint``, ``types``, ``test``.
+The tests run against a stack of their own (compose project
+`freva-nextgen-test`), so they don't touch the data of `just dev` and a
+running dev data-loader can't take their jobs. It stays up between runs;
+`just down` stops both stacks.
 
-Tox runs in a separate python environment to run the tests in the current
-environment use:
-
-
-```console
-python -m pip install -e freva-rest[tests] freva-client freva-data-portal-worker
-pytest -vv ./tests
-```
+Each suite writes its own coverage data; `just coverage` combines what ran
+into one report (`coverage_report/`) and checks the 98.5% threshold. CI
+runs a push only through the suites the change can affect (freva-rest ->
+rest + integration, and so on) and every pull request through all of them.
 
 ### Creating a test docker container for freva-rest-api and data-loader-worker
 This repository defines two docker images that can be used for production

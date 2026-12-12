@@ -332,9 +332,7 @@ def data_search(
         help=SelectMethod.get_help("time"),
     ),
     zarr: bool = typer.Option(False, "--zarr", help="Create zarr stream files."),
-    public: bool = typer.Option(
-        False, "--public", help="Make any zarr url public"
-    ),
+    public: bool = typer.Option(False, "--public", help="Make any zarr url public"),
     ttl_seconds: int = typer.Option(
         86400, "--ttl-seconds", help="Set the expiry time of any public zarr urls"
     ),
@@ -407,9 +405,7 @@ def data_search(
     time_method: Optional[TimeMethod] = typer.Option(
         None, "--time-method", help=TIME_METHOD_HELP
     ),
-    climatology: bool = typer.Option(
-        False, "--climatology", help=CLIMATOLOGY_HELP
-    ),
+    climatology: bool = typer.Option(False, "--climatology", help=CLIMATOLOGY_HELP),
     min_coverage: float = typer.Option(
         0.0, "--min-coverage", min=0.0, max=1.0, help=MIN_COVERAGE_HELP
     ),
@@ -499,9 +495,7 @@ def data_search(
     }
     zarr_options = {k: v for k, v in zarr_options.items() if v is not None}
     zarr_options.update(
-        reduction_options(
-            time_freq, time_method, climatology, min_coverage, dtype
-        )
+        reduction_options(time_freq, time_method, climatology, min_coverage, dtype)
     )
 
     result = databrowser(
@@ -618,9 +612,7 @@ def intake_catalogue(
     zarr: bool = typer.Option(
         False, "--zarr", help="Create zarr stream files, as catalogue targets."
     ),
-    public: bool = typer.Option(
-        False, "--public", help="Make any zarr url public"
-    ),
+    public: bool = typer.Option(False, "--public", help="Make any zarr url public"),
     ttl_seconds: int = typer.Option(
         86400, "--ttl-seconds", help="Set the expiry time of any public zarr urls"
     ),
@@ -837,9 +829,7 @@ def stac_catalogue(
     print(result.stac_catalogue(filename=filename))
 
 
-@databrowser_app.command(
-    name="data-count", help="Count the databrowser search results"
-)
+@databrowser_app.command(name="data-count", help="Count the databrowser search results")
 @exception_handler
 def count_values(
     search_keys: Optional[List[str]] = typer.Argument(
@@ -1080,9 +1070,7 @@ def user_data_add(
     )
 
 
-@user_data_app.command(
-    name="delete", help="Delete user data from the databrowser."
-)
+@user_data_app.command(name="delete", help="Delete user data from the databrowser.")
 @exception_handler
 def user_data_delete(
     search_keys: List[str] = typer.Option(
@@ -1175,9 +1163,7 @@ def flavour_add(
     flavours that define how search facets are mapped to different data
     standards."""
     logger.set_verbosity(verbose)
-    logger.debug(
-        f"Adding flavour '{name}' with mapping {mapping} and global={global_}"
-    )
+    logger.debug(f"Adding flavour '{name}' with mapping {mapping} and global={global_}")
     authenticate(host=host, token_file=token_file)
     mapping_dict = {}
     for map_item in mapping:
@@ -1345,8 +1331,6 @@ def flavour_list(
         print("=" * 55)
         for flavour in results["flavours"]:
             owner_icon = "🌐" if flavour["owner"] == "global" else "👤"
-            print(
-                f"  {owner_icon} {flavour['flavour_name']} (by {flavour['owner']})"
-            )
+            print(f"  {owner_icon} {flavour['flavour_name']} (by {flavour['owner']})")
             print(f"    Mapping: {flavour['mapping']}")
             print()

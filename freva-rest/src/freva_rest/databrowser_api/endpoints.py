@@ -461,9 +461,7 @@ async def load_data(
         ),
     ] = None,
     time_method: Annotated[
-        Optional[
-            Literal["mean", "sum", "min", "max", "std", "var", "median", "count"]
-        ],
+        Optional[Literal["mean", "sum", "min", "max", "std", "var", "median", "count"]],
         Query(
             title="Temporal reduction method",
             description=(

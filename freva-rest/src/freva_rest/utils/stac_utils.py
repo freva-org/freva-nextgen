@@ -1,4 +1,4 @@
-""" utilities for the STAC."""
+"""utilities for the STAC."""
 
 import re
 from datetime import MAXYEAR, MINYEAR, datetime
@@ -18,8 +18,9 @@ def split_protocol(path: str) -> Tuple[Optional[str], str]:
 
 
 class Item:
-    """ Item class which is compatible with pySTAC
-     Item object """
+    """Item class which is compatible with pySTAC
+    Item object"""
+
     def __init__(
         self,
         id: str,
@@ -62,8 +63,9 @@ class Item:
 
 
 class Link:
-    """ Link class which is compatible with pySTAC
-        Link object """
+    """Link class which is compatible with pySTAC
+    Link object"""
+
     def __init__(
         self,
         rel: str,
@@ -91,8 +93,9 @@ class Link:
 
 
 class Asset:
-    """ Asset class which is compatible with pySTAC
-        Asset object """
+    """Asset class which is compatible with pySTAC
+    Asset object"""
+
     def __init__(
         self,
         href: str,
@@ -170,8 +173,5 @@ def parse_bbox(bbox_str: Union[str, List[str]]) -> List[float]:
     """
     bbox = bbox_str[0] if isinstance(bbox_str, list) else bbox_str
 
-    nums = [
-        float(x)
-        for x in bbox.replace("ENVELOPE(", "").replace(")", "").split(",")
-    ]
+    nums = [float(x) for x in bbox.replace("ENVELOPE(", "").replace(")", "").split(",")]
     return [nums[0], nums[3], nums[1], nums[2]]

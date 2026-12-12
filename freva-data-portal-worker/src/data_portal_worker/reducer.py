@@ -360,9 +360,7 @@ class ReductionPlan:
 # ---------------------------------------------------------------------------
 
 
-def _require_choice(
-    value: Any, field: str, choices: Sequence[str]
-) -> str:
+def _require_choice(value: Any, field: str, choices: Sequence[str]) -> str:
     """Return ``value`` if it is one of ``choices``, else raise."""
     if not isinstance(value, str) or value not in choices:
         raise ReductionError(
@@ -691,9 +689,7 @@ def _decode(ds: xr.Dataset) -> xr.Dataset:
     return xr.decode_cf(ds, decode_times=True, decode_coords=False)
 
 
-def _coverage_fraction(
-    da: xr.DataArray, time: TimeReduction
-) -> xr.DataArray:
+def _coverage_fraction(da: xr.DataArray, time: TimeReduction) -> xr.DataArray:
     """Fraction of valid source steps contributing to each output group."""
     valid = da.notnull()
     ones = xr.ones_like(da[time.dim], dtype="int64")
@@ -909,6 +905,5 @@ def plan_removes_spatial_dims(
     if not options:
         return False
     return any(
-        plan_reduction(ds, options).removes_spatial_dims
-        for ds in datasets.values()
+        plan_reduction(ds, options).removes_spatial_dims for ds in datasets.values()
     )

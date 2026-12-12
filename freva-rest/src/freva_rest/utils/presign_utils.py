@@ -86,9 +86,7 @@ async def verify_token(key: str, slug: str) -> Dict[str, str]:
     real_sig_bytes = b64url_decode(sig_b64)
 
     if not hmac.compare_digest(expected_sig, real_sig_bytes):
-        raise HTTPException(
-            status_code=403, detail="Invalid share token signature."
-        )
+        raise HTTPException(status_code=403, detail="Invalid share token signature.")
 
     now = int(time.time())
     if now >= int(payload.get("exp", 0)):

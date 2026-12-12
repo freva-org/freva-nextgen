@@ -10,7 +10,7 @@ from freva_rest.logger import logger
 
 
 def ensure_future(
-    async_func: Callable[..., Awaitable[Any]]
+    async_func: Callable[..., Awaitable[Any]],
 ) -> Callable[..., Coroutine[Any, Any, asyncio.Task[Any]]]:
     """Decorator that runs any given asyncio function in the background."""
 
@@ -40,7 +40,7 @@ async def store_api_statistics(
     api_type: str,
     endpoint: str,
     query_params: Optional[Dict[str, Any]] = None,
-    **extra_metadata: Any
+    **extra_metadata: Any,
 ) -> None:
     """Store API query statistics in MongoDB.
 
@@ -71,14 +71,13 @@ async def store_api_statistics(
         "api_type": api_type,
         "endpoint": endpoint,
         "date": datetime.now(),
-        **extra_metadata
+        **extra_metadata,
     }
 
     try:
-        await config.mongo_collection_search.insert_one({
-            "metadata": data,
-            "query": query_params or {}
-        })
+        await config.mongo_collection_search.insert_one(
+            {"metadata": data, "query": query_params or {}}
+        )
         logger.info(f"Stored {api_type} statistics: {endpoint}, {num_results} results")
     except Exception as error:
         logger.warning("Could not add stats to mongodb: %s", error)

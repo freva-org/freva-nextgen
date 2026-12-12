@@ -59,6 +59,7 @@ class ZipStream(io.RawIOBase):
     efficiency.
 
     """
+
     def __init__(self) -> None:
         self._buffer = bytearray()
         self._closed = False
@@ -67,14 +68,14 @@ class ZipStream(io.RawIOBase):
         self._closed = True
 
     def write(self, b) -> int:  # type: ignore
-        """ Write the buffer into the stream """
+        """Write the buffer into the stream"""
         if self._closed:
             raise ValueError("Can't write to a closed stream")  # pragma: no cover
         self._buffer += b
         return len(b)
 
     def flush_and_read(self) -> bytes:
-        """ Flush the buffer and return the chunk """
+        """Flush the buffer and return the chunk"""
         chunk = bytes(self._buffer)
         self._buffer.clear()
         return chunk
@@ -82,6 +83,7 @@ class ZipStream(io.RawIOBase):
 
 class STAC(Solr):
     """STAC class to create static STAC catalogues."""
+
     def __init__(
         self,
         config: ServerConfig,
@@ -102,7 +104,7 @@ class STAC(Solr):
             multi_version=multi_version,
             translate=translate,
             _translator=_translator,
-            **query
+            **query,
         )
         self.config = config
         self._zip_stream = ZipStream()
@@ -142,7 +144,7 @@ class STAC(Solr):
             multi_version=multi_version,
             translate=translate,
             user_name=user_name,
-            **query
+            **query,
         )
 
         return cls(
@@ -153,7 +155,7 @@ class STAC(Solr):
             multi_version=multi_version,
             translate=translate,
             _translator=solr_instance.translator,
-            **query
+            **query,
         )
 
     async def _iter_stac_items(self) -> "AsyncIterator[List[Item]]":
@@ -183,9 +185,7 @@ class STAC(Solr):
         self._set_catalogue_queries()
         self.query["facet.field"] = self._config.solr_fields + ["time", "bbox"]
         self.query["fl"] = (
-            [self.uniq_key]
-            + self._config.solr_fields
-            + ["time", "bbox", "fs_type"]
+            [self.uniq_key] + self._config.solr_fields + ["time", "bbox", "fs_type"]
         )
         async with self._session_get() as res:
             search_status, search = res
@@ -197,8 +197,8 @@ class STAC(Solr):
         request: Request,
     ) -> None:
         filtered_params = dict(request.query_params)
-        filtered_params.pop('translate', None)
-        filtered_params.pop('start', None)
+        filtered_params.pop("translate", None)
+        filtered_params.pop("start", None)
 
         self.assets_prereqs = {
             "base_url": str(self.config.proxy) + "/",
@@ -319,18 +319,26 @@ class STAC(Solr):
             item.properties["datetime"] = start_time.isoformat() + "Z"
 
         links_to_add = [
-            {"rel": "self",
-             "target": f"./{item_id}.json",
-             "media_type": "application/json"},
-            {"rel": "root",
-             "target": "../../catalog.json",
-             "media_type": "application/json"},
-            {"rel": "parent",
-             "target": "../../catalog.json",
-             "media_type": "application/json"},
-            {"rel": "collection",
-             "target": "../collection.json",
-             "media_type": "application/json"}
+            {
+                "rel": "self",
+                "target": f"./{item_id}.json",
+                "media_type": "application/json",
+            },
+            {
+                "rel": "root",
+                "target": "../../catalog.json",
+                "media_type": "application/json",
+            },
+            {
+                "rel": "parent",
+                "target": "../../catalog.json",
+                "media_type": "application/json",
+            },
+            {
+                "rel": "collection",
+                "target": "../collection.json",
+                "media_type": "application/json",
+            },
         ]
         for link_info in links_to_add:
             if not any(link.rel == link_info["rel"] for link in item.links):
@@ -338,7 +346,7 @@ class STAC(Solr):
                     rel=link_info["rel"],
                     href=link_info["target"],
                     type=link_info["media_type"],
-                    extra_fields={"noresolve": True}
+                    extra_fields={"noresolve": True},
                 )
                 item.add_link(link)
 
@@ -362,12 +370,14 @@ class STAC(Solr):
 
         ctx = self._asset_context()
 
-        collection_spatial = [[
-            self.spatial_extent["minx"],
-            self.spatial_extent["miny"],
-            self.spatial_extent["maxx"],
-            self.spatial_extent["maxy"],
-        ]]
+        collection_spatial = [
+            [
+                self.spatial_extent["minx"],
+                self.spatial_extent["miny"],
+                self.spatial_extent["maxx"],
+                self.spatial_extent["maxy"],
+            ]
+        ]
         start_time = None
         if self.temporal_extent["start"]:
             start_time = self.temporal_extent["start"].isoformat() + "Z"
@@ -400,14 +410,12 @@ class STAC(Solr):
             link = {
                 "rel": "item",
                 "href": f"./items/item{str(id_num)}.json",
-                "type": "application/json"
+                "type": "application/json",
             }
-            link_chunk = f', {json.dumps(link)}'
+            link_chunk = f", {json.dumps(link)}"
             yield link_chunk
 
-        assets = build_collection_assets(
-            ctx, include=STATIC_COLLECTION_ASSETS
-        )
+        assets = build_collection_assets(ctx, include=STATIC_COLLECTION_ASSETS)
         assets_json = json.dumps(
             {key: asset.to_dict() for key, asset in assets.items()}
         )
@@ -444,12 +452,7 @@ class STAC(Solr):
     async def _add_to_zip(
         self,
         filename: str,
-        content: Union[
-            str,
-            Dict[str, Any],
-            bytes,
-            Generator[str, None, None]
-        ]
+        content: Union[str, Dict[str, Any], bytes, Generator[str, None, None]],
     ) -> AsyncIterator[Union[bytes, str]]:
         """
         Add content to the zip file on the fly and yield chunks as they
@@ -471,8 +474,9 @@ class STAC(Solr):
 
         # Open the zip file entry for writing
         with self._zip.open(info, mode="w") as fp:
-            if (hasattr(content, '__iter__')
-                    and not isinstance(content, (str, bytes, dict))):
+            if hasattr(content, "__iter__") and not isinstance(
+                content, (str, bytes, dict)
+            ):
                 # 1. When we have a generator (streaming)
                 for chunk in content:
                     if isinstance(chunk, str):
@@ -494,9 +498,7 @@ class STAC(Solr):
                     yield chunk
 
     async def stream_stac_catalogue(
-        self,
-        collection_id: str,
-        count: int
+        self, collection_id: str, count: int
     ) -> AsyncIterator[Union[str, bytes]]:
         """
         Stream a complete STAC catalogue with all components.
@@ -514,14 +516,14 @@ class STAC(Solr):
                     {
                         "rel": "root",
                         "href": "./catalog.json",
-                        "type": "application/json"
+                        "type": "application/json",
                     },
                     {
                         "rel": "child",
                         "href": f"./collections/{collection_id}/collection.json",
-                        "type": "application/json"
+                        "type": "application/json",
                     },
-                ]
+                ],
             }
             async for chunk in self._add_to_zip("stac-catalog/catalog.json", catalog):
                 yield chunk
@@ -537,14 +539,14 @@ class STAC(Solr):
                     async for chunk in self._add_to_zip(
                         f"stac-catalog/collections/{collection_id}/items/"
                         f"{item_dict['id']}.json",
-                        item_dict
+                        item_dict,
                     ):
                         yield chunk
 
             # 3. Create and add collection.json using the _create_stac_collection
             async for chunk in self._add_to_zip(
                 f"stac-catalog/collections/{collection_id}/collection.json",
-                self._create_stac_collection()
+                self._create_stac_collection(),
             ):
                 yield chunk
 

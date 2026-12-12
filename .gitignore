@@ -45,6 +45,9 @@ htmlcov/
 .nox/
 .coverage
 .coverage.*
+.coverage-*
+coverage-*.xml
+report-*.xml
 .cache
 nosetests.xml
 coverage.xml
@@ -126,6 +129,7 @@ venv.bak/
 
 # mypy
 .mypy_cache/
+.ruff_cache/
 .dmypy.json
 dmypy.json
 

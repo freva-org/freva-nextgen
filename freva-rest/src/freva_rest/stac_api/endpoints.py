@@ -53,9 +53,7 @@ def stac_route(
 
         # Legacy route
         sig = inspect.signature(impl)
-        legacy_params = [
-            p for name, p in sig.parameters.items() if name != "axis"
-        ]
+        legacy_params = [p for name, p in sig.parameters.items() if name != "axis"]
 
         @functools.wraps(impl)
         async def legacy(*args: Any, **kw: Any) -> Any:
@@ -281,9 +279,7 @@ async def collection_items(
     await stac_instance.prepare_collection_items(collection_id)
     stac_instance._validate_pagination_token(token, collection_id.lower())
     return StreamingResponse(
-        stac_instance.get_collection_items(
-            collection_id, limit, token, datetime, bbox
-        ),
+        stac_instance.get_collection_items(collection_id, limit, token, datetime, bbox),
         media_type="application/json",
     )
 
@@ -499,9 +495,7 @@ async def search_post(
     ):
         raise HTTPException(
             status_code=400,
-            detail=(
-                "Conflicting 'visible_collections' in query string and body."
-            ),
+            detail=("Conflicting 'visible_collections' in query string and body."),
         )
     visible = query_visible or body.visible_collections
 
@@ -534,9 +528,7 @@ async def search_post(
     filter_str = (
         json.dumps(body.filter) if isinstance(body.filter, dict) else body.filter
     )
-    await stac_instance.prepare_search(
-        collections=collections_str, filter=filter_str
-    )
+    await stac_instance.prepare_search(collections=collections_str, filter=filter_str)
     stac_instance._validate_pagination_token(body.token, "search")
     return StreamingResponse(
         stac_instance.post_search(

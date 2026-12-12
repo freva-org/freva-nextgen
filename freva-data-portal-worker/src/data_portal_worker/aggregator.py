@@ -191,12 +191,8 @@ def _grid_signature(ds: xr.Dataset) -> str:
     catches obvious grid mismatches (dimension names and sizes, plus key coords).
 
     """
-    dim_sig = ",".join(
-        f"{k}={ds.dims[k]}" for k in sorted(map(str, ds.dims.keys()))
-    )
-    coord_keys = [
-        k for k in ("lat", "lon", "rlat", "rlon", "x", "y") if k in ds.coords
-    ]
+    dim_sig = ",".join(f"{k}={ds.dims[k]}" for k in sorted(map(str, ds.dims.keys())))
+    coord_keys = [k for k in ("lat", "lon", "rlat", "rlon", "x", "y") if k in ds.coords]
     coord_sig_parts: list[str] = []
     for k in coord_keys:
         c = ds.coords[k]
@@ -483,11 +479,7 @@ class DatasetAggregator:
     ) -> Optional[xr.Dataset]:
         kwargs = cast(
             Dict[str, Any],
-            {
-                k: v
-                for (k, v) in plan.items()
-                if v and k not in ("mode", "concat_dim")
-            },
+            {k: v for (k, v) in plan.items() if v and k not in ("mode", "concat_dim")},
         )
         for method in (xr.combine_by_coords, xr.combine_nested):
             try:
@@ -507,9 +499,7 @@ class DatasetAggregator:
                 )
         return None
 
-    def _combine(
-        self, dsets: list[xr.Dataset], plan: AggregationPlan
-    ) -> xr.Dataset:
+    def _combine(self, dsets: list[xr.Dataset], plan: AggregationPlan) -> xr.Dataset:
         if plan.mode == "merge":
             m_opts = plan.merge or MergeOptions()
             return xr.merge(dsets, join=m_opts.join, compat=m_opts.compat)
@@ -520,11 +510,7 @@ class DatasetAggregator:
                 if dim is None:
                     raise AggregationError(
                         "Cannot infer concat dimension.",
-                        {
-                            "available_dims": [
-                                sorted(ds.dims.keys()) for ds in dsets
-                            ]
-                        },
+                        {"available_dims": [sorted(ds.dims.keys()) for ds in dsets]},
                     )
                 opts = ConcatOptions(dim=dim)
             return xr.concat(

@@ -1,38 +1,58 @@
----
+# freva-nextgen development stack.
+#
+#   just up        the backing services, in the background
+#   just dev       freva-rest on :7777 and the data-loader, reloading on edits
+#   just test      the tests, in a container on Python $PY
+#
+# Plain `docker compose -f dev-env/docker-compose.yaml up -d` (or
+# podman-compose) starts only the backing services: the dev and test
+# containers sit in the "dev" profile. That is what CI does before running
+# the tests straight on the runner.
+#
+# Every service shares Keycloak's network namespace, so inside any of them
+# Solr, MongoDB, Redis and Keycloak are on localhost, the same addresses the
+# host, the browser and CI use. That keeps one token issuer and one set of
+# test settings (pyproject.toml) without any hostname tricks. It also means
+# all ports are published on the keycloak service.
+#
+# The credentials are throwaway dev values.
 name: freva-dev
+
+x-dev-image: &dev-image
+  profiles: [dev]
+  image: localhost/freva-nextgen-dev:py${PY:-3.13}-${DEPS_HASH:-latest}
+  build:
+    context: ..
+    dockerfile: dev-env/Containerfile
+    args:
+      PY: ${PY:-3.13}
+  network_mode: service:keycloak
+  depends_on: [keycloak]
+  volumes:
+    - ..:/src:z
+  init: true
+  environment: &dev-env
+    # The user name inside the container (getpass.getuser() reads $USER);
+    # dev-env/entrypoint.sh gives it a passwd entry.
+    USER: ${USER:-freva}
+    # Your ids on the host, for that passwd entry when the container runs
+    # as root; the justfile sets them (not under rootless podman).
+    HOST_UID: ${HOST_UID:-}
+    HOST_GID: ${HOST_GID:-}
+    API_CONFIG: /src/dev-env/api_config.toml
+    API_OIDC_DISCOVERY_URL: http://localhost:8080/realms/freva/.well-known/openid-configuration
+    API_OIDC_CLIENT_ID: freva
+    API_REDIS_HOST: redis://localhost:6379
+    API_REDIS_USER: redis
+    API_REDIS_PASSWORD: secret
+    API_REDIS_SSL_CERTFILE: /src/dev-env/config/certs/client-cert.pem
+    API_REDIS_SSL_KEYFILE: /src/dev-env/config/certs/client-key.pem
+    COLUMNS: 140
+
 services:
-  solr:
-    networks:
-      - freva-rest
-    image: docker.io/solr:latest
-    environment:
-      CORE: files
-    ports:
-      - "8983:8983"
-    volumes:
-      - ./config/solr/managed-schema.xml:/opt/solr/managed-schema.xml:ro
-      - ./config/solr/synonyms.txt:/opt/solr/synonyms.txt:ro
-      - ./create_cores.sh:/docker-entrypoint-initdb.d/create_cores.sh:ro
-    hostname: solr
-    command: ["solr-foreground", "--user-managed"]
-  redis:
-    networks:
-      - freva-rest
-    image: ghcr.io/freva-org/freva-redis:latest
-    ports:
-      - "6379:6379"
-    environment:
-      REDIS_USERNAME: redis
-      REDIS_PASSWORD: secret
-      REDIS_LOGLEVEL: debug
-      REDIS_SSL_CERTFILE: /certs/client-cert.pem
-      REDIS_SSL_KEYFILE: /certs/client-key.pem
-    hostname: redis
-    volumes:
-      - ./config/certs:/certs
+  # --- backing services -----------------------------------------------------
+
   keycloak:
-    networks:
-      - freva-rest
     image: quay.io/keycloak/keycloak
     environment:
       KEYCLOAK_ADMIN: keycloak
@@ -40,13 +60,22 @@ services:
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
       JAVA_OPTS_APPEND: "-Djava.net.preferIPv4Stack=true"
-    hostname: keycloak
     volumes:
       - ./config/certs:/certs
       - ./config/keycloak/import:/opt/keycloak/data/import:z
+    # The host ports can be moved with FREVA_<NAME>_PORT. Set to empty, as
+    # the justfile does for the test stack, they become random free ports:
+    # the tests reach the services through the shared namespace anyway.
     ports:
-      - "8080:8080"
-      - "8443:8443"
+      - "${FREVA_KEYCLOAK_PORT-8080}:8080"
+      - "${FREVA_KEYCLOAK_TLS_PORT-8443}:8443"
+      - "${FREVA_SOLR_PORT-8983}:8983"
+      - "${FREVA_REDIS_PORT-6379}:6379"
+      - "${FREVA_MONGO_PORT-27017}:27017"
+      # freva-rest from `just dev`. Only the justfile pins it to 7777: a
+      # fixed host port here would block :7777 for everything else on the
+      # host, such as the image smoke test and the docs build in CI.
+      - "${FREVA_REST_PORT:-}:7777"
     command: |
          start-dev
          --hostname-strict=false
@@ -55,8 +84,8 @@ services:
 
   keycloak-bootstrap:
     image: docker.io/badouralix/curl-jq
-    depends_on:
-      - keycloak
+    network_mode: service:keycloak
+    depends_on: [keycloak]
     volumes:
       - ./create-user.sh:/create-user.sh:ro
     restart: "no"
@@ -64,24 +93,72 @@ services:
       USER: ${USER}
       KEYCLOAK_ADMIN: keycloak
       KEYCLOAK_ADMIN_PASSWORD: secret
-      KEYCLOAK_HOST: keycloak:8080
+      KEYCLOAK_HOST: localhost:8080
     entrypoint: ["sh", "/create-user.sh"]
-    networks:
-      - freva-rest
+
+  solr:
+    image: docker.io/solr:latest
+    network_mode: service:keycloak
+    depends_on: [keycloak]
+    environment:
+      CORE: files
+    volumes:
+      - ./config/solr/managed-schema.xml:/opt/solr/managed-schema.xml:ro
+      - ./config/solr/synonyms.txt:/opt/solr/synonyms.txt:ro
+      - ./create_cores.sh:/docker-entrypoint-initdb.d/create_cores.sh:ro
+    command: ["solr-foreground", "--user-managed"]
+
+  redis:
+    image: ghcr.io/freva-org/freva-redis:latest
+    network_mode: service:keycloak
+    depends_on: [keycloak]
+    environment:
+      REDIS_USERNAME: redis
+      REDIS_PASSWORD: secret
+      REDIS_LOGLEVEL: debug
+      REDIS_SSL_CERTFILE: /certs/client-cert.pem
+      REDIS_SSL_KEYFILE: /certs/client-key.pem
+    volumes:
+      - ./config/certs:/certs
 
   mongodb:
-    networks:
-      - freva-rest
     image: mongo:latest
+    network_mode: service:keycloak
+    depends_on: [keycloak]
     environment:
       MONGO_INITDB_ROOT_USERNAME: mongo
       MONGO_INITDB_ROOT_PASSWORD: secret
       MONGO_INITDB_DATABASE: search_stats
-    hostname: mongodb
-    ports:
-      - "27017:27017"
 
+  # --- the code under development (profile "dev") ------------------------------
 
-networks:
-  freva-rest:
-    driver: bridge
+  # freva-rest and the data-loader from the mounted checkout, reloading on
+  # edits: just dev. Both also see FREVA_DATA_DIR (the justfile defaults it
+  # to your $HOME) read-only at the same path as on the host, so you can
+  # convert your own files: freva-client zarr-utils convert /home/you/x.nc.
+  # The loader runs as root, like the real one, and checks read permission
+  # as you. No SELinux relabelling on that mount (relabelling a home
+  # directory would be destructive): on an SELinux host, point
+  # FREVA_DATA_DIR at a directory labelled for containers. Without the
+  # justfile it falls back to dev-env/config at /mnt/freva-data.
+  rest:
+    <<: *dev-image
+    command: ["just", "rest"]
+    volumes: &dev-volumes
+      - ..:/src:z
+      - ${FREVA_DATA_DIR:-./config}:${FREVA_DATA_DIR:-/mnt/freva-data}:ro
+
+  loader:
+    <<: *dev-image
+    command: ["just", "loader"]
+    volumes: *dev-volumes
+
+  # Tests and one-off commands: just test, just shell
+  dev:
+    <<: *dev-image
+
+  # Lint, types, docs, certs: same image, no services needed
+  tools:
+    <<: *dev-image
+    network_mode: bridge
+    depends_on: []

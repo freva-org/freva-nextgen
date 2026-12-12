@@ -396,9 +396,7 @@ async def add_ttl_key_to_db_and_cache(
     await Cache.check_connection()
     expires_in = timedelta(seconds=ttl_seconds)
     expires_at = datetime.now(timezone.utc) + expires_in
-    token, signature = sign_token_path(
-        path, expires_at.timestamp(), assembly, reduce
-    )
+    token, signature = sign_token_path(path, expires_at.timestamp(), assembly, reduce)
     _id = generate_slug()
     mapping = {
         "signature": signature,

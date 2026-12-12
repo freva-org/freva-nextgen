@@ -55,9 +55,7 @@ class AssetContext:
         self.flavour = flavour
         self.uniq_key = uniq_key
         self.params = {
-            k: v
-            for k, v in (params or {}).items()
-            if k not in NON_SEARCH_KEYS
+            k: v for k, v in (params or {}).items() if k not in NON_SEARCH_KEYS
         }
 
     # URL / snippet fragments
@@ -90,16 +88,12 @@ class AssetContext:
         return f"{self.base_url}/databrowser/?{query}"
 
     def viewer_url(self, item_id: str) -> str:
-        return (
-            f"{self.base_url}/inspect/?"
-            f"{self.uniq_key}={quote(item_id, safe='')}"
-        )
+        return f"{self.base_url}/inspect/?{self.uniq_key}={quote(item_id, safe='')}"
 
     def zarr_url(self, item_id: Optional[str] = None) -> str:
         query = self.item_query(item_id) if item_id is not None else self.api_params
         return (
-            f"{self.base_url}/api/freva-nextgen/databrowser/load/"
-            f"{self.flavour}?{query}"
+            f"{self.base_url}/api/freva-nextgen/databrowser/load/{self.flavour}?{query}"
         )
 
     def intake_url(self, item_id: Optional[str] = None) -> str:
@@ -118,9 +112,7 @@ class AssetContext:
 
 
 # Classification helpers
-def classify_storage(
-    file_id: str, fs_type: Optional[str] = None
-) -> StorageKind:
+def classify_storage(file_id: str, fs_type: Optional[str] = None) -> StorageKind:
     """
     Decide whether a file is reachable from outside the HPC.
     """

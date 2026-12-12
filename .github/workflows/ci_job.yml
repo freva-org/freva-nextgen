@@ -1,252 +1,388 @@
 name: CI Tests
 
 permissions:
-  pull-requests: write
-  contents: write
-  packages: write
+  contents: read
 
-on: [push, pull_request, workflow_call]
+on:
+  push:
+    # Dependabot branches are tested through their pull request.
+    branches-ignore: ["dependabot/**"]
+    tags-ignore: ["v*"]
+  pull_request:
+  # Called by the release workflow: run everything. (Inside a called
+  # workflow github.event_name is the caller's event, so the input is what
+  # tells the two apart.)
+  workflow_call:
+    inputs:
+      all:
+        type: boolean
+        default: true
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !inputs.all }}
+
+env:
+  # The recipes `just test`, `just lint`, ... run in the dev container
+  # locally; here they run straight on the runner.
+  JUST: just -f dev-env/container.just -d .
 
 jobs:
-  lint-and-docs:
+  # Decide what to run. Pushes and dependabot PRs run only what the change
+  # can affect; other pull requests and releases (the release workflow
+  # calls this one) run all.
+  #
+  #   freva-rest/**                 rest + integration
+  #   freva-client/**               client + integration
+  #   freva-data-portal-worker/**   portal + integration
+  #   Dockerfile, docker-scripts/** the image builds
+  #   anything shared (tests/, dev-env/, pyproject.toml, workflows) -> all
+  changes:
+    name: What changed
     runs-on: ubuntu-latest
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions:
+      contents: read
+      pull-requests: read  # paths-filter lists a PR's files through the API
+    outputs:
+      rest: ${{ steps.pick.outputs.rest }}
+      client: ${{ steps.pick.outputs.client }}
+      portal: ${{ steps.pick.outputs.portal }}
+      integration: ${{ steps.pick.outputs.integration }}
+      image: ${{ steps.pick.outputs.image }}
+      all: ${{ steps.pick.outputs.all }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - name: Changed paths
+        id: filter
+        if: ${{ !inputs.all }}
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            rest: ["freva-rest/**"]
+            client: ["freva-client/**"]
+            portal: ["freva-data-portal-worker/**"]
+            image: ["Dockerfile", "docker-scripts/**"]
+            shared:
+              - "tests/**"
+              - "dev-env/**"
+              - "pyproject.toml"
+              - ".coveragerc"
+              - "codecov.yml"
+              - ".github/workflows/**"
+      - name: Pick the jobs
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          CALLED: ${{ inputs.all }}
+          ACTOR: ${{ github.event.pull_request.user.login }}
+          REST: ${{ steps.filter.outputs.rest }}
+          CLIENT: ${{ steps.filter.outputs.client }}
+          PORTAL: ${{ steps.filter.outputs.portal }}
+          IMAGE: ${{ steps.filter.outputs.image }}
+          SHARED: ${{ steps.filter.outputs.shared }}
+        run: |
+          all=false
+          if [ "$SHARED" = true ] || [ "$CALLED" = true ] \
+             || { [ "$EVENT" = pull_request ] && [ "$ACTOR" != "dependabot[bot]" ]; }; then
+            all=true
+          fi
+          pick() { if [ "$all" = true ] || [ "$1" = true ]; then echo true; else echo false; fi; }
+          integration=false
+          if [ "$all" = true ] || [ "$REST" = true ] || [ "$CLIENT" = true ] || [ "$PORTAL" = true ]; then
+            integration=true
+          fi
+          {
+            echo "all=$all"
+            echo "rest=$(pick "$REST")"
+            echo "client=$(pick "$CLIENT")"
+            echo "portal=$(pick "$PORTAL")"
+            echo "integration=$integration"
+            echo "image=$(pick "$IMAGE")"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  lint:
+    name: Lint, types, docs
+    needs: changes
+    if: needs.changes.outputs.integration == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Setup micromamba
-        uses: mamba-org/setup-micromamba@v1
+      - name: Set up micromamba
+        uses: mamba-org/setup-micromamba@v2
         with:
-          micromamba-version: "latest"
           environment-name: freva
           cache-environment: true
           cache-downloads: true
           create-args: >-
-            python=3.13
-            gdal
-            rasterio
-            pip
-          condarc: |
-            channels:
-              - conda-forge
-            channel_priority: strict
+            python=3.13 just make gdal rasterio pip
           init-shell: bash
-
-      - name: Install dependencies
-        shell: bash -l {0}
-        run: |
-          python3 -m pip install -e ./freva-rest[dev] -e ./freva-data-portal-worker[full]
-      - name: Generate self signed keys
-        shell: bash -l {0}
-        run: python dev-env/config/dev-utils.py gen-certs
-      - name: Set up services
-        shell: bash -l {0}
-        run: |
-          docker compose -f dev-env/docker-compose.yaml up -d --remove-orphans
-      - name: Waiting for keycloak
+      - name: Install packages
         shell: bash -l {0}
         run: >
-          python dev-env/config/dev-utils.py oidc
-          http://localhost:8080/realms/freva/.well-known/openid-configuration
-      - name: Starting the local server
+          python -m pip install -e ./freva-rest[dev,docs] -e ./freva-client
+          -e ./freva-data-portal-worker[full]
+          ruff codespell mypy pytest-stub IPython
+      - name: Lint
+        shell: bash -l {0}
+        run: $JUST lint
+      - name: Types
+        if: ${{ !cancelled() }}
+        shell: bash -l {0}
+        run: $JUST types
+      - name: Docs
+        if: ${{ !cancelled() }}
         shell: bash -l {0}
         run: |
+          $JUST certs
+          docker compose -f dev-env/docker-compose.yaml up -d
+          $JUST wait-oidc
+          # The docs run examples against a live API with mock data.
           python run_server.py --config dev-env/api_config.toml --debug --dev -p 7777
-      - name: Linting, type checking and docs with tox
-        shell: bash -l {0}
-        run: tox run-parallel --parallel-no-spinner
+          $JUST docs
 
+  # One job per suite and Python version. The client and the worker are
+  # installed by users on many Pythons, so they get the whole matrix;
+  # freva-rest runs on the oldest and the newest; the integration suite,
+  # which exercises everything together, on one (3.14).
   tests:
+    name: ${{ matrix.suite }} (py${{ matrix.python }})
+    needs: changes
     runs-on: ubuntu-latest
     strategy:
-      max-parallel: 5
+      fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        suite: [client, portal, rest, integration]
+        python: ["3.12", "3.13", "3.14", "3.15"]
+        exclude:
+          - {suite: rest, python: "3.13"}
+          - {suite: rest, python: "3.14"}
+          - {suite: integration, python: "3.12"}
+          - {suite: integration, python: "3.13"}
+          - {suite: integration, python: "3.15"}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Skip unless needed
+        id: needed
+        env:
+          WANT: ${{ needs.changes.outputs[matrix.suite] }}
+        run: echo "run=$WANT" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.needed.outputs.run == 'true'
         with:
           submodules: recursive
-
-      - name: Setup micromamba
-        uses: mamba-org/setup-micromamba@v1
+      - name: Set up micromamba
+        if: steps.needed.outputs.run == 'true'
+        uses: mamba-org/setup-micromamba@v2
         with:
-          micromamba-version: "latest"
           environment-name: freva
-          cache-environment: false
-          cache-downloads: false
+          cache-environment: true
+          cache-downloads: true
           create-args: >-
-            python=${{ matrix.python-version }}
-            gdal
-            rasterio
-            h5py
-            h5netcdf
-            hdf5
-            netcdf4
-            pip
-            cfgrib
-            xarray
-            xarray-prism
-            cffi
-            py-oidc-auth-fastapi
-          condarc: |
-            channels:
-              - conda-forge
-            channel_priority: strict
+            python=${{ matrix.python }} just
+            gdal rasterio h5py h5netcdf hdf5 netcdf4 cfgrib xarray cffi pip
           init-shell: bash
-
-      - name: Install Python packages
-        shell: bash -l {0}
-        run: |
-          python -m pip install -e ./freva-rest[dev]
-      - name: Show environment
-        shell: bash -l {0}
-        run: |
-          micromamba list
-          pip list
-      - name: Generate self signed keys
-        shell: bash -l {0}
-        run: python dev-env/config/dev-utils.py gen-certs
-
-      - name: Set up services
-        shell: bash -l {0}
-        run: docker compose -f dev-env/docker-compose.yaml up -d --remove-orphans
-
-      - name: Waiting for keycloak
+      - name: Install packages
+        if: steps.needed.outputs.run == 'true'
         shell: bash -l {0}
         run: >
-          python dev-env/config/dev-utils.py oidc
-          http://localhost:8080/realms/freva/.well-known/openid-configuration
-
-      - name: Run tests
+          python -m pip install -e ./freva-rest[dev,tests] -e ./freva-client
+          -e ./freva-data-portal-worker[full] pytest-timeout
+      - name: Start the services
+        if: steps.needed.outputs.run == 'true' && matrix.suite != 'client'
         shell: bash -l {0}
-        run: VIRTUALENV_SYSTEM_SITE_PACKAGES=1 tox -e test
-
+        run: |
+          $JUST certs
+          docker compose -f dev-env/docker-compose.yaml up -d
+      - name: Run the ${{ matrix.suite }} tests
+        if: steps.needed.outputs.run == 'true'
+        shell: bash -l {0}
+        run: $JUST test ${{ matrix.suite }} --timeout=300
+      # Every job keeps its coverage, whatever its Python version, so the
+      # gate never depends on which versions the matrix runs a suite on.
+      # A missing file fails this job, not the gate three jobs later.
+      - name: Keep the coverage data
+        if: steps.needed.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.suite }}-py${{ matrix.python }}
+          path: .coverage-${{ matrix.suite }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
+        if: steps.needed.outputs.run == 'true'
+        uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          verbose: true
+          files: coverage-${{ matrix.suite }}.xml
+          flags: ${{ matrix.suite }}
 
-
-  multi-platform-build:
+  # The coverage gate, on the four suites combined. Only when all of them
+  # ran: a push that ran one suite has a partial picture by design.
+  coverage:
+    name: Coverage
+    needs: [changes, tests]
+    if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      packages: write
-    strategy:
-      matrix:
-        image:
-          - freva-rest-server
-          - data-loader-worker
-        platform:
-          - linux/amd64
-          - linux/arm64
-          - linux/ppc64le
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # One directory per artifact (no merge-multiple): the jobs of one
+      # suite on different Pythons all wrote a file of the same name.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          path: coverage-data
+      - name: Combine and check
+        run: |
+          python -m pip install coverage
+          ls coverage-data
+          for suite in client portal rest integration; do
+            ls coverage-data/coverage-"$suite"-py*/.coverage-"$suite" >/dev/null 2>&1 \
+              || { echo "::error::No coverage data from the $suite suite."; exit 1; }
+          done
+          python -m coverage combine --keep coverage-data/*/.coverage-*
+          python -m coverage report --fail-under=98.5 --precision=2
+
+  build-docker-image:
+    name: Image smoke test
+    needs: changes
+    if: needs.changes.outputs.image == 'true' || needs.changes.outputs.rest == 'true' || needs.changes.outputs.portal == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
         with:
           submodules: recursive
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v1
-
+      - name: Generate self signed keys
+        run: python3 dev-env/config/dev-utils.py gen-certs
+      - name: Set up services
+        run: docker compose -f dev-env/docker-compose.yaml up -d
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v1
+        uses: docker/setup-buildx-action@v3
+      - name: Build freva-rest-server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          build-args: CMD=freva-rest-server
+          load: true
+          tags: freva-rest:latest
+          cache-from: type=gha,scope=freva-rest-server
+          cache-to: type=gha,mode=max,scope=freva-rest-server
+      - name: Build data-loader image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          build-args: CMD=data-loader-worker
+          load: true
+          tags: data-loader:latest
+          cache-from: type=gha,scope=data-loader-worker
+          cache-to: type=gha,mode=max,scope=data-loader-worker
+      - name: Running pip check for data-loader
+        run: >
+          docker run -v ./freva-data-portal-worker:/opt/lib:ro -w /opt/lib
+          data-loader:latest python -m pip check
+      - name: Running pip check for freva-rest-server
+        run: >
+          docker run -v ./freva-rest:/opt/lib:ro -w /opt/lib
+          freva-rest:latest python -m pip check
+      - name: Waiting for keycloak
+        run: >
+          python3 dev-env/config/dev-utils.py oidc
+          http://localhost:8080/realms/freva/.well-known/openid-configuration
+      - name: Check databrowser image
+        run: python3 dev-env/check-container.py
 
+  # The slow one: every image on three platforms under QEMU. Only for pull
+  # requests and releases that touch the image, not on every push.
+  multi-platform-build:
+    name: Build ${{ matrix.image }} (${{ matrix.platform }})
+    needs: changes
+    if: >-
+      github.event_name != 'push' &&
+      (needs.changes.outputs.image == 'true' || needs.changes.outputs.all == 'true')
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image: [freva-rest-server, data-loader-worker]
+        platform: [linux/amd64, linux/arm64, linux/ppc64le]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
       - name: Build ${{ matrix.image }} image for ${{ matrix.platform }}
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: Dockerfile
           build-args: CMD=${{ matrix.image }}
           platforms: ${{ matrix.platform }}
           push: false
-          no-cache: true
           tags: ${{ matrix.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.platform }}
 
-
-  build-docker-image:
+  # One stable check to require in branch protection: green when every job
+  # that ran passed, whatever the path filter skipped.
+  ci-result:
+    name: CI result
+    if: always()
+    needs: [changes, lint, tests, coverage, build-docker-image, multi-platform-build]
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Generate self signed keys
-        run: python dev-env/config/dev-utils.py gen-certs
-
-      - name: Set up services
+      - name: Check the jobs
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
-          docker compose -f dev-env/docker-compose.yaml up -d redis keycloak solr mongodb --remove-orphans
+          echo "$RESULTS"
+          if echo "$RESULTS" | grep -qE '"(failure|cancelled)"'; then
+            echo "::error::At least one job failed or was cancelled."
+            exit 1
+          fi
 
-      - name: Build freva-rest-server image
-        uses: docker/build-push-action@v4
-        with:
-          context: .
-          file: Dockerfile
-          build-args: CMD=freva-rest-server
-          push: false
-          load: true
-          no-cache: true
-          tags: freva-rest:latest
-
-      - name: Build data-loader image
-        uses: docker/build-push-action@v4
-        with:
-          context: .
-          file: Dockerfile
-          build-args: CMD=data-loader-worker
-          push: false
-          load: true
-          no-cache: true
-          tags: data-loader:latest
-
-      - name: Running pip check for data-loader
-        run: >
-          docker run -v ./freva-data-portal-worker:/opt/lib:ro -w /opt/lib
-          data-loader:latest python -m pip check
-
-      - name: Running pip check for freva-rest-server
-        run: >
-          docker run -v ./freva-rest:/opt/lib:ro -w /opt/lib
-          freva-rest:latest python -m pip check
-
-      - name: Waiting for keycloak
-        run: >
-          python dev-env/config/dev-utils.py oidc
-          http://localhost:8080/realms/freva/.well-known/openid-configuration
-
-      - name: Check databrowser image
-        run: python3 dev-env/check-container.py
-
-
+  # Dependabot PRs: the freva bot approves and merges them once CI result
+  # is green, and only the exact commit that was tested. Major version
+  # bumps are left for a human.
   dependabot:
-    name: Merge PR by dependabot
+    name: Merge dependabot PR
+    needs: ci-result
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      needs.ci-result.result == 'success'
     runs-on: ubuntu-latest
-    needs: [tests, build-docker-image]
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
+      - name: Get freva bot token
+        id: bot
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.FREVA_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.FREVA_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Dependabot metadata
         id: metadata
-        uses: dependabot/fetch-metadata@v1
+        uses: dependabot/fetch-metadata@v2
         with:
-          github-token: "${{ secrets.GITHUB_TOKEN }}"
-      - name: Approve dependabot's PR
-        run: gh pr review --approve "$PR_URL"
+          github-token: ${{ steps.bot.outputs.token }}
+      - name: Approve and merge the tested commit
+        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
         env:
-          PR_URL: ${{github.event.pull_request.html_url}}
-          GITHUB_TOKEN: ${{secrets.TOKEN}}
-      - name: Auto-merge for dependabot's PR
-        run: gh pr merge --merge --auto "$PR_URL"
-        env:
-          PR_URL: ${{github.event.pull_request.html_url}}
-          GITHUB_TOKEN: ${{secrets.TOKEN}}
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          TESTED_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr review --approve "$PR_URL" \
+            --body "Dependency update, CI passed for $TESTED_SHA: approved and merged by the freva bot."
+          # --match-head-commit: GitHub refuses the merge if the branch
+          # moved on after this run tested it.
+          gh pr merge --merge --match-head-commit "$TESTED_SHA" "$PR_URL"
+      - name: Leave major updates for review
+        if: steps.metadata.outputs.update-type == 'version-update:semver-major'
+        run: echo "::notice::Major version update, left for a human to review."

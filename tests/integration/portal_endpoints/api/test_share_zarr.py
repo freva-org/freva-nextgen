@@ -17,8 +17,12 @@ from fastapi import HTTPException
 from pytest_mock import MockerFixture
 
 from data_portal_worker.load_data import RedisCacheFactory as SyncCache
-from freva_rest.utils.base_utils import (Cache, encode_cache_token,
-                                         sign_token_path)
+from freva_rest.utils.base_utils import (
+    Cache,
+    RedisCache,
+    encode_cache_token,
+    sign_token_path,
+)
 from freva_rest.utils.presign_utils import verify_token
 
 
@@ -485,6 +489,14 @@ def test_presigned_url_failed(
 
 
 async def test_zarr_token_verification() -> None:
-    """Test the token verification."""
-    with pytest.raises(HTTPException, match="Invalid share token"):
-        await verify_token("foob", "bar")
+    """Test the token verification.
+
+    This test runs its own event loop in the main thread, while the test
+    server serves from another thread. The module-wide redis client must
+    not be shared between the two: its TLS connections are not thread
+    safe, and OpenSSL aborts the whole process when two threads use one.
+    So the test gets a client of its own.
+    """
+    with mock.patch("freva_rest.utils.base_utils.Cache", RedisCache()):
+        with pytest.raises(HTTPException, match="Invalid share token"):
+            await verify_token("foob", "bar")

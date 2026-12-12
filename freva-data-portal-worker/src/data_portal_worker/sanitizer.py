@@ -392,9 +392,7 @@ def _sanitize_reduction(raw: Any) -> Optional[Dict[str, Any]]:
     if raw is None or raw == {}:
         return None
     if not isinstance(raw, dict):
-        raise ValueError(
-            f"'reduce' must be a dict or null, got {type(raw).__name__}"
-        )
+        raise ValueError(f"'reduce' must be a dict or null, got {type(raw).__name__}")
     _str_keys = {"time_freq", "time_method", "dtype", "space", "weighting"}
     _bool_keys = {"climatology"}
     _float_keys = {"min_coverage"}
@@ -442,8 +440,7 @@ def _sanitize_reduction(raw: Any) -> Optional[Dict[str, Any]]:
                     or item.translate(_TOKEN_STRIP)
                 ):
                     raise ValueError(
-                        f"'reduce[{k!r}]' contains an invalid dimension name: "
-                        f"{item!r}"
+                        f"'reduce[{k!r}]' contains an invalid dimension name: {item!r}"
                     )
         out[k] = v
     return out or None
