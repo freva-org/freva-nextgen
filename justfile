@@ -59,7 +59,7 @@ run := dc + " run --rm" + user_flag
 # queue. Its host ports are random; the tests reach the services through
 # the shared network namespace. It stays up between runs; `just down`
 # stops it too.
-test_ports := "FREVA_KEYCLOAK_PORT= FREVA_KEYCLOAK_TLS_PORT= FREVA_SOLR_PORT= FREVA_REDIS_PORT= FREVA_MONGO_PORT= FREVA_REST_PORT="
+test_ports := "FREVA_KEYCLOAK_PORT= FREVA_KEYCLOAK_TLS_PORT= FREVA_SOLR_PORT= FREVA_REDIS_PORT= FREVA_MONGO_PORT= FREVA_DEV_PORT="
 dc_test := test_ports + " " + compose + " -p freva-nextgen-test -f dev-env/docker-compose.yaml"
 run_test := dc_test + " run --rm" + user_flag
 
@@ -67,8 +67,9 @@ run_test := dc_test + " run --rm" + user_flag
 default:
     @just --justfile {{ justfile() }} --list
     @echo
-    @echo "  freva-rest  http://localhost:7777/api/freva-nextgen/help  (just dev)"
-    @echo "  keycloak    http://localhost:8080  (admin: keycloak / secret, you: ${USER:-$(id -un)} / secret)"
+    @echo "  freva-rest  http://localhost:{{ FREVA_DEV_PORT }}/api/freva-nextgen/help  (just dev; also rest.localhost)"
+    @echo "  keycloak    http://keycloak.localhost:{{ FREVA_DEV_PORT }}  (admin: keycloak / secret, you: ${USER:-$(id -un)} / secret)"
+    @echo "  jobgate     http://jobgate.localhost:{{ FREVA_DEV_PORT }}/api/docs  (just dev; caller token jgc_dev-freva)"
     @echo "  python      {{ PY }}  (PY=3.14 just ...)"
 
 # --- setup ------------------------------------------------------------------
@@ -84,10 +85,33 @@ certs:
 
 # --- the stack --------------------------------------------------------------
 
-# The services plus freva-rest and the data-loader, reloading on edits
+# The services, freva-rest and the data-loader (reloading on edits), jobgate on Slurm, all behind :7777
 [group('stack')]
-dev: up
-    {{ dc }} --profile dev up rest loader
+dev: up jobgate-src
+    mkdir -p "$FREVA_JOBGATE_OUTPUT"
+    JOBGATE_HASH=$(cat jobgate/pyproject.toml jobgate/dev-env/Containerfile jobgate/dev-env/cluster/setup.sh | sha256sum | cut -c1-12) \
+      {{ dc }} --profile dev up caddy rest loader jobgate-keycloak jobgate
+
+# Get jobgate next to freva-rest (./jobgate): clone it, or fast-forward a clean main; any other state is yours and left alone
+[group('stack')]
+jobgate-src:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ ! -e jobgate ]; then
+      git clone --quiet "${JOBGATE_REPO:-https://github.com/freva-org/jobgate}" jobgate
+      echo "jobgate: cloned into ./jobgate"
+      exit 0
+    fi
+    branch=$(git -C jobgate symbolic-ref --quiet --short HEAD || echo "a detached HEAD")
+    if [ "$branch" != main ]; then
+      echo "jobgate: on $branch, left as it is"
+    elif [ -n "$(git -C jobgate status --porcelain)" ]; then
+      echo "jobgate: main has local changes, left as it is"
+    elif git -C jobgate pull --quiet --ff-only; then
+      echo "jobgate: main is up to date"
+    else
+      echo "jobgate: main can't be fast-forwarded, left as it is" >&2
+    fi
 
 # Start the backing services (and create your Keycloak user) in the background
 [group('stack')]

@@ -143,3 +143,6 @@ dev-env/certs
 *keycloakdb.*
 stac-catalog*
 .DS_Store
+
+# jobgate for `just dev`: a clone of its own (just jobgate-src), never part of this repository
+/jobgate/

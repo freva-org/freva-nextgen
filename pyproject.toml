@@ -47,7 +47,7 @@ filterwarnings = ["ignore::UserWarning"]
 line-length = 88
 target-version = "py312"
 src = ["freva-rest/src", "freva-client/src", "freva-data-portal-worker/src"]
-extend-exclude = ["dev-env/config", "docs/build"]
+extend-exclude = ["dev-env/config", "docs/build", "jobgate"]
 
 [tool.ruff.lint]
 # E/W/F: pycodestyle and pyflakes (was flake8), I: import order (was isort).

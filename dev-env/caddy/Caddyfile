@@ -1,0 +1,33 @@
+# The front door of `just dev`: one port (FREVA_DEV_PORT, default 7777),
+# routed by host name.
+#
+#   http://localhost:7777            freva-rest, as before
+#   http://rest.localhost:7777       freva-rest
+#   http://keycloak.localhost:7777   Keycloak (realm freva)
+#   http://jobgate.localhost:7777    jobgate, submitting to a one-node Slurm
+#
+# Browsers and curl send *.localhost to 127.0.0.1 by themselves; inside the
+# containers the keycloak service's extra_hosts do. So every address is the
+# same in the browser, on the host and in the containers, and with it the
+# issuer of Keycloak's tokens (it follows the address it is asked at).
+#
+# Every service shares Keycloak's network namespace and listens on its own
+# port on 127.0.0.1: Keycloak 8080, freva-rest 7776, jobgate 7790.
+{
+	admin off
+	auto_https off
+}
+
+http://localhost:{$DEV_PORT}, http://rest.localhost:{$DEV_PORT} {
+	reverse_proxy 127.0.0.1:7776
+}
+
+http://keycloak.localhost:{$DEV_PORT} {
+	# Caddy keeps the Host header: Keycloak builds its URLs, and the
+	# tokens' issuer, from it.
+	reverse_proxy 127.0.0.1:8080
+}
+
+http://jobgate.localhost:{$DEV_PORT} {
+	reverse_proxy 127.0.0.1:7790
+}

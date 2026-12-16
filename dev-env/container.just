@@ -20,10 +20,10 @@ default:
 
 # --- services ---------------------------------------------------------------
 
-# freva-rest on :7777 with mock data, reloading on edits
+# freva-rest on :7777 (REST_PORT; `just dev` puts it behind Caddy on 7776) with mock data, reloading on edits
 [group('services')]
 rest: wait-oidc
-    exec python -m freva_rest.cli --port 7777 --dev --debug
+    exec python -m freva_rest.cli --port "${REST_PORT:-7777}" --dev --debug
 
 # data-loader worker, restarting on edits
 [group('services')]

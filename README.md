@@ -46,8 +46,34 @@ Everything runs in containers, driven by [just](https://just.systems) and
 
 ```console
 just setup   # once: certs for the TLS redis and the dev image
-just dev     # the services plus freva-rest on :7777 and the data-loader
+just dev     # the services, freva-rest, the data-loader and jobgate, behind :7777
 ```
+
+`just dev` puts everything behind one port, 7777 (`FREVA_DEV_PORT`), and
+routes by host name:
+
+| Address | What |
+|---|---|
+| `http://localhost:7777`, `http://rest.localhost:7777` | freva-rest |
+| `http://keycloak.localhost:7777` | Keycloak (admin: keycloak / secret) |
+| `http://jobgate.localhost:7777/api/docs` | jobgate, submitting to a one-node Slurm |
+
+Browsers and curl send `*.localhost` to your machine by themselves; other
+programs on the host may need the names in `/etc/hosts`. Log in through
+these addresses: Keycloak's tokens carry the address they were asked at as
+their issuer, and in `just dev` freva-rest and jobgate expect
+`keycloak.localhost:7777`. (The tests keep using `localhost:8080`.)
+
+jobgate comes from a clone of its own in `./jobgate`, not a submodule:
+`just dev` clones it if it's missing and fast-forwards it when it's on a
+clean `main`; on another branch, or with local changes, it's left alone, so
+you can work on both at once. It runs in single-user mode, as the user
+`jobgate` in a one-node Slurm container, and lets the caller freva (server
+token `jgc_dev-freva`, given to freva-rest as `API_JOBGATE_CALLER_TOKEN`
+with `API_JOBGATE_URL`) run this checkout's `freva-client plugin ...`, with
+`FREVA_RUN_TOKEN` passed to the job. Its settings are
+`dev-env/jobgate/jobgate.toml`; its jobs write to `/tmp/freva-jobgate`
+(`FREVA_JOBGATE_OUTPUT`).
 
 The checkout is mounted into the containers, so freva-rest and the
 data-loader reload on every edit. `just` alone lists all recipes; the

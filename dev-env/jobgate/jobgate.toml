@@ -1,0 +1,42 @@
+# jobgate's settings in freva-nextgen's `just dev`: single-user mode, in a
+# one-node Slurm (jobgate's own dev image, on ghcr.io/freva-org/freva-dev-slurm),
+# as the user jobgate. Throwaway values. The compose service sets
+# public_url and the discovery URL to FREVA_DEV_PORT when it differs.
+#
+# freva is the caller, with the server token
+#
+#   jgc_dev-freva
+#
+# (only its SHA-256 is below). freva-rest gets the token and jobgate's
+# address as API_JOBGATE_CALLER_TOKEN and API_JOBGATE_URL. Users come from
+# the same Keycloak as freva-rest's: jobgate exchanges the token freva-rest
+# sends for one of its own client.
+
+host = "127.0.0.1"
+port = 7790
+public_url = "http://jobgate.localhost:7777"
+database_url = "sqlite+aiosqlite:////var/lib/jobgate/jobgate-dev.db"
+log_level = "debug"
+mode = "single-user"
+job_refresh_seconds = 5
+
+# The checkout's freva-client, installed into jobgate's virtualenv when the
+# container starts (freva-client.sh). Only `freva-client plugin ...`.
+[programs.freva-client]
+path = "/opt/jobgate/bin/freva-client"
+args_prefix = ["plugin"]
+
+# To try the way through before plugins exist.
+[programs.hostname]
+path = "/usr/bin/hostname"
+
+[callers.freva]
+token_sha256 = ["2cbecf88c90a3235b79d1efd96d2b6ddfa7515e3e5e960fdf7dce5163ccdc42b"]
+clients = ["freva"]
+programs = ["freva-client", "hostname"]
+environment = ["FREVA_RUN_TOKEN"]
+
+[providers.freva]
+discovery_url = "http://keycloak.localhost:7777/realms/freva/.well-known/openid-configuration"
+client_id = "jobgate"
+client_secret = "jobgate-secret"
