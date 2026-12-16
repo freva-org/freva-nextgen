@@ -36,7 +36,7 @@ class MongoCollections:
     USER_DATA: Final = "user_data"
     CUSTOM_FLAVOURS: Final = "custom_flavours"
     RUNS: Final = "runs"
-    PLUGINS: Final = "plugins"
+    TOOLS: Final = "tools"
 
 
 class InvalidProjectId(ValueError):

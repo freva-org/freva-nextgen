@@ -161,7 +161,7 @@ def create_token(
     name: str
         What the token is for, e.g. ``"batch jobs"``.
     scopes: list of str, default: search
-        What the token may do: search, zarr, userdata, flavours, plugins,
+        What the token may do: search, zarr, userdata, flavours, tools,
         admin.
     expires_in_days: int, default: 30
         Days until it expires; ``None`` (admins only): never.

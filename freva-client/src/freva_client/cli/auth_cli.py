@@ -128,7 +128,7 @@ def create_token_cli(
         "-s",
         help=(
             "What the token may do: search, zarr, userdata, flavours, "
-            "plugins, admin. Repeat the option for several."
+            "tools, admin. Repeat the option for several."
         ),
     ),
     expires: Optional[int] = typer.Option(

@@ -38,12 +38,12 @@ USERDATA: Final = "userdata"
 """Add and delete one's own user data."""
 FLAVOURS: Final = "flavours"
 """Manage one's own flavours."""
-PLUGINS: Final = "plugins"
-"""Submit plugin runs and read one's own history."""
+TOOLS: Final = "tools"
+"""Run tools and read one's own runs (the history)."""
 ADMIN: Final = "admin"
 """Global flavours, other users' tokens and runs."""
 
-SCOPES: Final = (SEARCH, ZARR, USERDATA, FLAVOURS, PLUGINS, ADMIN)
+SCOPES: Final = (SEARCH, ZARR, USERDATA, FLAVOURS, TOOLS, ADMIN)
 USER_SCOPES: Final = frozenset(SCOPES) - {ADMIN}
 """What a logged-in user may do; admins get ADMIN as well."""
 SERVICE_SCOPES: Final = frozenset({SEARCH})

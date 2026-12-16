@@ -802,7 +802,7 @@ Every endpoint needs a login or a token. Three kinds are accepted:
 
 Each endpoint needs a **scope**: ``search`` (searches, STAC, intake,
 flavour listings), ``zarr`` (loading and streaming data), ``userdata``,
-``flavours``, ``plugins`` and ``admin`` (global flavours, other users'
+``flavours``, ``tools`` and ``admin`` (global flavours, other users'
 tokens). A login has every scope but ``admin``; admins have ``admin`` too.
 
 The project of a request is selected by its host name, so the web server

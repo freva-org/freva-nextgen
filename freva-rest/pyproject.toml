@@ -30,6 +30,7 @@ dependencies = [
 "cachetools",
 "email-validator",
 "jmespath",
+"packaging",
 "fastapi",
 "greenlet",
 "pymongo",

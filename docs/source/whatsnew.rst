@@ -26,7 +26,7 @@ Added
   (``API_SERVICE_TOKENS``, ``API_PROJECT_<ID>_SERVICE_TOKENS``). Create
   them with ``freva-rest-token new``.
 - API tokens (``frvt_...``) with scopes (``search``, ``zarr``,
-  ``userdata``, ``flavours``, ``plugins``, ``admin``) and an expiry:
+  ``userdata``, ``flavours``, ``tools``, ``admin``) and an expiry:
   ``/api/freva-nextgen/auth/v2/tokens`` and
   ``freva-client auth token create|list|revoke``. The client uses a stored
   token, or ``FREVA_TOKEN``, instead of a login. Admins can make service
@@ -34,6 +34,9 @@ Added
 - A project can have its own OIDC client (``API_PROJECT_<ID>_OIDC_CLIENT_ID``).
 - The search backend is configurable (``API_SEARCH_BACKEND``): ``solr``
   (default) or ``memory`` (tests).
+- ``freva_rest.tools``: the manifests of Freva tools (``freva-tool.toml``,
+  or ``[tool.freva.tool]`` in a ``pyproject.toml``) and the input a run of
+  a tool gets, with config files. No endpoints yet.
 
 Changed
 """""""
