@@ -142,9 +142,21 @@ async def create_mongo_index() -> None:
                 [("expires_at", 1)],
                 expireAfterSeconds=0,
             )
-            from .context import token_store
+            from .context import projects, token_store
+            from .tools.store import (
+                GATEWAY_TOKENS,
+                GatewayTokenStore,
+                RunStore,
+                ToolStore,
+            )
 
             await token_store().create_indexes()
+            await GatewayTokenStore(
+                server_config.mongo_client[server_config.mongo_db][GATEWAY_TOKENS]
+            ).create_indexes()
+            for ctx in projects():
+                await ToolStore(ctx.mongo_db).create_indexes()
+                await RunStore(ctx.mongo_db).create_indexes()
             return
         except Exception as error:  # pragma: no cover
             logger.warning("MongoDB not ready: %s", error)  # pragma: no cover
@@ -169,12 +181,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         name="extended-search-cache-refresh",
     )
     mongo_index_task = asyncio.create_task(create_mongo_index())
+    from .tools.service import sweep_periodically
+
+    sweep_task = asyncio.create_task(
+        sweep_periodically(cache_stop_event), name="tool-run-sweep"
+    )
     try:
         yield
     finally:
         cache_stop_event.set()
         cache_refresh_task.cancel()
         mongo_index_task.cancel()
+        sweep_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await sweep_task
         with suppress(asyncio.CancelledError):
             await cache_refresh_task
         with suppress(asyncio.CancelledError):

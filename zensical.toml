@@ -28,6 +28,12 @@ nav = [
     { "Python library" = "zarr-utils/python.md" },
     { "Command line" = "zarr-utils/cli.md" },
   ] },
+  { "Analysis tools" = [
+    "tools/index.md",
+    { "Writing a tool" = "tools/writing.md" },
+    { "Command line" = "tools/cli.md" },
+    { "Python library" = "tools/python.md" },
+  ] },
   { "Authentication" = [
     "auth/index.md",
     { "Python library and command line" = "auth/client.md" },
@@ -40,7 +46,12 @@ nav = [
     { "User data and flavours" = "rest-api/userdata.md" },
     { "Zarr streams" = "rest-api/zarr.md" },
     { "STAC API" = "rest-api/stac.md" },
+    { "Tools" = "rest-api/tools.md" },
     { "API reference" = "reference/index.html" },
+  ] },
+  { "Running freva-rest" = [
+    { "Running tools" = "tools/admin.md" },
+    { "Settings reference" = "admin/settings.md" },
   ] },
   { "What's new" = "whatsnew.md" },
   { "Code of conduct" = "code-of-conduct.md" },

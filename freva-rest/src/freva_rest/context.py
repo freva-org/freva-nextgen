@@ -194,6 +194,13 @@ class Access:
     system_user: str = ""
     """The system account of an API token's owner (logins look it up)."""
 
+    credential: str = ""
+    """A login's own token (the broker's), to get the user's token of the
+    identity provider with; empty for other tokens."""
+
+    host: str = ""
+    """The request's Host header."""
+
     @property
     def admin(self) -> bool:
         """Admin of every project."""
@@ -269,7 +276,13 @@ async def authenticate(
     roles = frozenset(token.flattened_roles)
     admin = is_admin(roles, ctx.config.admin_role) or ctx.config.is_admin_user(token)
     principal = Principal(name or "global", roles, scopes=login_scopes(admin))
-    return Access(ctx, principal, token)
+    return Access(
+        ctx,
+        principal,
+        token,
+        credential=raw,
+        host=request.headers.get("host", ""),
+    )
 
 
 def require(scope: str) -> Callable[..., Awaitable[Access]]:

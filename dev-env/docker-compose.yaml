@@ -167,9 +167,16 @@ services:
       # The address users log in at, so the tokens' issuer is the one
       # freva-rest expects.
       API_OIDC_DISCOVERY_URL: http://keycloak.localhost:${FREVA_DEV_PORT:-7777}/realms/freva/.well-known/openid-configuration
-      # jobgate, for the plugin API: its address and freva's caller token.
+      # The address in links, and the one tools' jobs report to.
+      API_PROXY: http://localhost:${FREVA_DEV_PORT:-7777}
+      # jobgate, for the tool API: its address and freva's caller token,
+      # the (throwaway) key that encrypts the users' jobgate tokens, and
+      # where runs write: in jobgate's container, /tmp/jobgate is
+      # FREVA_JOBGATE_OUTPUT on the host.
       API_JOBGATE_URL: http://jobgate.localhost:${FREVA_DEV_PORT:-7777}
       API_JOBGATE_CALLER_TOKEN: jgc_dev-freva
+      API_JOBGATE_TOKEN_KEY: ZGV2LW9ubHktZnJldmEtam9iZ2F0ZS10b2tlbi1rZXk=
+      API_TOOLS_OUTPUT_DIR: /tmp/jobgate/runs/{user}/{tool}/{run}
     volumes: &dev-volumes
       - ..:/src:z
       - ${FREVA_DATA_DIR:-./config}:${FREVA_DATA_DIR:-/mnt/freva-data}:ro

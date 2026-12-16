@@ -9,9 +9,11 @@ from typing import Any, Callable, Dict, List, Literal, Optional, Union, cast
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
+from click.exceptions import Exit as ClickExit
 from py_oidc_auth_client import Config, TokenStore
 from py_oidc_auth_client.utils import choose_token_strategy
 from rich import print as pprint
+from typer import Exit as TyperExit
 
 from .logger import Logger
 
@@ -83,6 +85,8 @@ def exception_handler(func: Callable[..., Any]) -> Callable[..., Any]:
         """Wrapper function that handles the exception."""
         try:
             return func(*args, **kwargs)
+        except (SystemExit, ClickExit, TyperExit):  # a deliberate exit, with its code
+            raise
         except KeyboardInterrupt:
             pprint("[red][b]User interrupt: Exit[/red][/b]", file=sys.stderr)
             raise SystemExit(150) from None

@@ -148,6 +148,7 @@ types:
 docs: spell
     python dev-env/docs.py
     zensical build --clean
+    install -D -m 0644 skills/freva/SKILL.md site/skills/freva/SKILL.md
 
 # Serve the docs with live reload on 127.0.0.1:${DOCS_PORT:-8000}
 [group('services')]

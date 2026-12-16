@@ -17,7 +17,7 @@ def test_missing_oidc_server(test_server: str, mocker: MockerFixture) -> None:
     async def _noop() -> None:
         pass
 
-    mocker.patch.object(oidc_auth, "_verifier", None)
+    mocker.patch.object(oidc_auth._default, "verifier", None)
     mocker.patch.object(oidc_auth, "_ensure_auth_initialized", _noop)
 
     for url in ("", "http://example.org/foo", "http://muhah.zupap"):

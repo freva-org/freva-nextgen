@@ -5,6 +5,10 @@
   and the ``$ freva-client ...`` line before it.
 - docs/reference/: the API reference, as freva-rest serves it, with the
   OpenAPI schema and the page's files (``freva-rest-docs reference``).
+- docs/admin/settings.md: every setting (``freva-rest-docs settings``).
+- docs/llms.txt and docs/llms-full.txt, for AI agents (``freva-rest-docs
+  llms``), after the snippets they include. The build copies the agent
+  skill, skills/freva/SKILL.md, into the site.
 
 Run from the repository's root: ``python dev-env/docs.py``.
 """
@@ -54,13 +58,12 @@ def write_cli_help() -> None:
         print(f"Wrote {target / name}.txt")
 
 
-def write_reference() -> None:
-    subprocess.run(
-        [sys.executable, "-m", "freva_rest.help", "reference", str(DOCS / "reference")],
-        check=True,
-    )
+def freva_rest_docs(*args: str) -> None:
+    subprocess.run([sys.executable, "-m", "freva_rest.help", *args], check=True)
 
 
 if __name__ == "__main__":
     write_cli_help()
-    write_reference()
+    freva_rest_docs("reference", str(DOCS / "reference"))
+    freva_rest_docs("settings", str(DOCS / "admin" / "settings.md"))
+    freva_rest_docs("llms", str(DOCS))

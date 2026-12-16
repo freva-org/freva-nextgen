@@ -1,0 +1,44 @@
+# An example tool for `just dev`: register it as yourself (an admin in the
+# dev Keycloak) with
+#
+#   freva-client tool register dev-env/tools/hello/freva-tool.toml --host localhost:7777
+#
+# Its job runs in jobgate's container, where the checkout is /freva and
+# freva-client's virtualenv /opt/jobgate.
+name = "hello"
+version = "0.1.0"
+title = "Hello from a tool"
+summary = "Counts the files of a search and writes a summary."
+description = """
+Shows the way through: a databrowser search resolved by freva-rest, the
+job input, output while it runs, results with a preview, and a result
+added to the databrowser.
+"""
+authors = ["Freva developers <freva@dkrz.de>"]
+
+[run]
+command = ["/opt/jobgate/bin/python", "hello.py"]
+directory = "/freva/dev-env/tools/hello"
+
+[run.resources]
+cpus = 1
+mem = "1G"
+time = "00:10:00"
+
+[parameters.variable]
+type = "databrowser"
+search_key = "variable"
+search_result = "input_files"
+multiple = true
+default = ["ua"]
+help = "The variables whose files to count."
+
+[parameters.greeting]
+type = "string"
+default = "Hello"
+help = "What to say."
+
+[parameters.seconds]
+type = "integer"
+default = 5
+help = "How long to take, to watch the output come."

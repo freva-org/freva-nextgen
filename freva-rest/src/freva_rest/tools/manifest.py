@@ -443,8 +443,18 @@ class Run(_Strict):
 
     command: Tuple[str, ...]
     """No shell; the path of the job input is added as the last argument."""
+    directory: Optional[str] = None
+    """Where the tool's code is (absolute); the command runs there. Without
+    it, in the run's output directory."""
     environment: Environment = Field(default_factory=Environment)
     resources: Resources = Field(default_factory=Resources)
+
+    @field_validator("directory")
+    @classmethod
+    def _absolute(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and not value.startswith("/"):
+            raise ValueError("the directory must be an absolute path")
+        return value
 
     @field_validator("command", mode="before")
     @classmethod

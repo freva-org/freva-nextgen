@@ -21,10 +21,11 @@ mode = "single-user"
 job_refresh_seconds = 5
 
 # The checkout's freva-client, installed into jobgate's virtualenv when the
-# container starts (freva-client.sh). Only `freva-client plugin ...`.
+# container starts (freva-client.sh). Only `freva-client tool ...`: the
+# jobs of tools' runs (`freva-client tool exec <run> --host <freva>`).
 [programs.freva-client]
 path = "/opt/jobgate/bin/freva-client"
-args_prefix = ["plugin"]
+args_prefix = ["tool"]
 
 # To try the way through before plugins exist.
 [programs.hostname]

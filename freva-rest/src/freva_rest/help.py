@@ -151,7 +151,7 @@ def export_static(target: Path) -> List[Path]:
 
 
 def main(argv: Optional[List[str]] = None) -> None:
-    """``freva-rest-docs``: write the OpenAPI schema or the static files."""
+    """``freva-rest-docs``: write the parts of the docs made from the code."""
     parser = argparse.ArgumentParser(
         prog="freva-rest-docs",
         description="Write freva-rest's OpenAPI schema or the static files "
@@ -170,6 +170,15 @@ def main(argv: Optional[List[str]] = None) -> None:
         "the static files (for the docs).",
     )
     reference.add_argument("target", type=Path, help="The directory to write.")
+    settings = sub.add_parser(
+        "settings", help="Write the settings reference page (Markdown)."
+    )
+    settings.add_argument("output", type=Path, help="The file to write.")
+    llms = sub.add_parser("llms", help="Write llms.txt and llms-full.txt.")
+    llms.add_argument("docs", type=Path, help="The docs folder (the pages).")
+    llms.add_argument(
+        "--root", type=Path, default=Path("."), help="The repository (snippets)."
+    )
     args = parser.parse_args(argv)
     if args.command == "openapi":
         from .rest import app
@@ -182,6 +191,15 @@ def main(argv: Optional[List[str]] = None) -> None:
         print(f"Wrote {args.output}")
     elif args.command == "static":
         for path in export_static(args.target):
+            print(f"Wrote {path}")
+    elif args.command == "settings":
+        from .settingsdoc import write
+
+        print(f"Wrote {write(args.output)}")
+    elif args.command == "llms":
+        from . import llmsdoc
+
+        for path in llmsdoc.write(args.docs, args.root):
             print(f"Wrote {path}")
     else:
         main(["openapi", str(args.target / "openapi.json")])

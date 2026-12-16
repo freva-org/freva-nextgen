@@ -13,5 +13,6 @@ build:
     - python -m pip install -e "./freva-rest[docs]" -e ./freva-client
     - python dev-env/docs.py
     - zensical build --clean
+    - install -D -m 0644 skills/freva/SKILL.md site/skills/freva/SKILL.md
     - mkdir -p "$READTHEDOCS_OUTPUT"
     - cp -r site "$READTHEDOCS_OUTPUT/html"

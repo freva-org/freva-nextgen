@@ -10,6 +10,7 @@ from freva_client.utils import logger
 from .auth_cli import auth_app
 from .cli_utils import APP_NAME, version_callback
 from .databrowser_cli import databrowser_app
+from .tool_cli import tool_app
 from .zarr_cli import zarr_app
 
 if os.getenv("FREVA_NO_RICH_PANELS", "0") == "1":
@@ -40,3 +41,4 @@ def main(
 app.add_typer(databrowser_app, name="databrowser")
 app.add_typer(zarr_app, name="zarr-utils")
 app.add_typer(auth_app, name="auth")
+app.add_typer(tool_app, name="tool")

@@ -116,6 +116,8 @@ deps = -e ./freva-rest[docs]
 commands = codespell {posargs: --quiet-level=2} --skip=docs/reference,docs/snippets,docs/assets docs
            python dev-env/docs.py
            zensical build --clean
+           install -D -m 0644 skills/freva/SKILL.md site/skills/freva/SKILL.md
+allowlist_externals = install
 [testenv:lint]
 description = "Check code quality."
 skip_install = true

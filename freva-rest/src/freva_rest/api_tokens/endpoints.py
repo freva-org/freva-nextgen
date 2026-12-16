@@ -4,6 +4,7 @@ All three need an OIDC login: a token can't make, see or revoke tokens.
 Tokens belong to the project of the host they were created on.
 """
 
+from dataclasses import replace
 from datetime import datetime
 from typing import Annotated, List, Literal, Optional
 
@@ -13,7 +14,7 @@ from pydantic import BaseModel, Field
 from freva_rest.context import Access, login_access, token_store
 from freva_rest.rest import app
 
-from ..projects.access import SCOPES
+from ..projects.access import SCOPES, TOOLS
 from .rules import (
     ApiToken,
     Limits,
@@ -77,6 +78,35 @@ class NewToken(TokenInfo):
     token: Annotated[str, Field(description="The token. It is not stored.")]
 
 
+async def _with_gateway_token(record: ApiToken, access: Access) -> ApiToken:
+    """The record, ending no later than the user's jobgate token.
+
+    A token with the tools scope starts jobs without a login, so the user's
+    jobgate token is made (or renewed) now, while the user is logged in, to
+    last as long as the API token; where jobgate allows less, the API token
+    ends with the jobgate token.
+    """
+    from ..tools.service import ToolsError, gateway_token
+
+    try:
+        _, expires = await gateway_token(
+            access.ctx.config,
+            record.owner,
+            access.credential,
+            access.host,
+            at_least=record.expires_at,
+            label=f"freva-rest {record.project}",
+        )
+    except ToolsError as error:
+        raise HTTPException(
+            status_code=error.status,
+            detail=f"No token with the tools scope: {error.detail}",
+        ) from None
+    if record.expires_at is None or record.expires_at > expires:
+        return replace(record, expires_at=expires)
+    return record
+
+
 def info(record: ApiToken) -> TokenInfo:
     """The public view of a record."""
     return TokenInfo(
@@ -108,7 +138,9 @@ async def create_token(
     """Create an API token for the project of this host.
 
     Use it as ``Authorization: Bearer <token>``, e.g. in batch jobs. The
-    token is shown once; keep it like a password.
+    token is shown once; keep it like a password. A token with the tools
+    scope ends no later than your token at the job gateway, which is made
+    now.
     """
     request = TokenRequest(
         name=body.name,
@@ -128,6 +160,8 @@ async def create_token(
         access.ctx.project.id,
         await access.system_username(),
     )
+    if TOOLS in record.scopes and record.kind == "user" and config.jobgate_url:
+        record = await _with_gateway_token(record, access)
     await token_store().add(record)
     return NewToken(**info(record).model_dump(), token=token)
 

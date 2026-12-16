@@ -31,9 +31,19 @@ All notable changes to this project will be documented in this file.
 - A project can have its own OIDC client (`API_PROJECT_<ID>_OIDC_CLIENT_ID`).
 - The search backend is configurable (`API_SEARCH_BACKEND`): `solr`
   (default) or `memory` (tests).
-- `freva_rest.tools`: the manifests of Freva tools (`freva-tool.toml`,
-  or `[tool.freva.tool]` in a `pyproject.toml`) and the input a run of
-  a tool gets, with config files. No endpoints yet.
+- Analysis tools, replacing freva-legacy's plugins: a tool is described
+  by a manifest (`freva-tool.toml`, or `[tool.freva.tool]` in a
+  `pyproject.toml`); admins register them (`freva-client tool register`).
+  A run is an HPC job through a jobgate (`API_JOBGATE_URL`,
+  `API_JOBGATE_CALLER_TOKEN`, `API_JOBGATE_TOKEN_KEY`): its searches run
+  at submit and are kept with it, its output streams while it runs, its
+  results get previews and can go to the databrowser as user data. The
+  history: filters, caption, notes, flags (private, shared, public,
+  deleted), sharing, re-runs. `/api/freva-nextgen/tools/v1`,
+  `freva-client tool ...`, `freva_client.tools`.
+- An API token with the `tools` scope gets the user's jobgate token when
+  it is made, and ends no later than that token.
+- `freva-rest-token key` makes the key for `API_JOBGATE_TOKEN_KEY`.
 
 ### Changed
 - The API reference at `/api/freva-nextgen/help` is Scalar instead of
@@ -42,12 +52,16 @@ All notable changes to this project will be documented in this file.
   names another place serving them, e.g. a CDN.
   `freva-rest-docs static <dir>` copies the files there,
   `freva-rest-docs openapi <file>` writes the OpenAPI schema.
+- The docs have a settings reference made from the code, and `llms.txt`,
+  `llms-full.txt` and an agent skill (`skills/freva/SKILL.md`) for AI
+  agents.
 - The docs are Markdown built with Zensical and hosted on Read the Docs
   (freva-nextgen.readthedocs.io), with the same Scalar API reference.
   `just docs` builds them without any services; `just dev` serves them
   live at `docs.localhost:7777`.
 - freva-client needs `py-oidc-auth-client>=2611.0.0`, freva-rest
-  `py-oidc-auth>=2612.1.0`.
+  `py-oidc-auth>=2612.4.0` and `cryptography`.
+- freva-client's commands keep the exit code they choose (it was always 1).
 - `freva-client auth` is a command group now: `freva-client auth`
   still logs in, `freva-client auth token ...` manages API tokens.
 - **Every freva-rest endpoint needs a login** (an OIDC token or a service

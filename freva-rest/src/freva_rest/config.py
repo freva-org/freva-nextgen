@@ -416,6 +416,64 @@ class ServerConfig(BaseModel):
             description=("Name of the cookie used for storing session information."),
         ),
     ] = os.getenv("API_SESSION_COOKIE_NAME", "")
+    jobgate_url: Annotated[
+        str,
+        Field(
+            title="jobgate",
+            description=(
+                "Base URL of the jobgate that runs the tools' jobs; empty: "
+                "tools can be browsed but not run."
+            ),
+        ),
+    ] = os.getenv("API_JOBGATE_URL", "")
+    jobgate_caller_token: Annotated[
+        str,
+        Field(
+            title="jobgate caller token",
+            description=(
+                "freva-rest's caller token for jobgate (jgc_...). A secret: "
+                "set it in the environment."
+            ),
+        ),
+    ] = os.getenv("API_JOBGATE_CALLER_TOKEN", "")
+    jobgate_token_key: Annotated[
+        str,
+        Field(
+            title="Gateway token key",
+            description=(
+                "Key that encrypts the users' jobgate tokens in Mongo: 32 "
+                "random bytes, base64 (make one with freva-rest-token key). "
+                "A secret: set it in the environment."
+            ),
+        ),
+    ] = os.getenv("API_JOBGATE_TOKEN_KEY", "")
+    tools_output_dir: Annotated[
+        str,
+        Field(
+            title="Run output directory",
+            description=(
+                "Where a run writes, on the HPC file system: a template with "
+                "{user}, {project}, {tool} and {run}; ~ is the user's home."
+            ),
+        ),
+    ] = os.getenv("API_TOOLS_OUTPUT_DIR", "")
+    tools_max_files: Annotated[
+        int,
+        Field(
+            title="Files per search",
+            description=(
+                "The most files a tool's search may give a run; a larger "
+                "result fails at submit."
+            ),
+        ),
+    ] = env_to_int("API_TOOLS_MAX_FILES", 0)
+    tools_output_limit: Annotated[
+        int,
+        Field(
+            title="Output per run",
+            description="The most output (stdout, stderr) kept of a run, in MB.",
+        ),
+    ] = env_to_int("API_TOOLS_OUTPUT_LIMIT", 0)
 
     def __new__(cls, **kwargs: Any) -> "ServerConfig":
         if cls._instance is None or os.getenv("API_TESTS", "0") == "1":
@@ -532,6 +590,18 @@ class ServerConfig(BaseModel):
             scheme = scheme or "https"
             _trusted_issuers.append(f"{scheme}://{uri}")
         self.oidc_trusted_issuers = _trusted_issuers
+        self.jobgate_url = (
+            self.jobgate_url or str(self._read_config("tools", "jobgate_url") or "")
+        ).rstrip("/")
+        self.tools_output_dir = self.tools_output_dir or str(
+            self._read_config("tools", "output_dir")
+        )
+        self.tools_max_files = self.tools_max_files or int(
+            self._read_config("tools", "max_files")
+        )
+        self.tools_output_limit = self.tools_output_limit or int(
+            self._read_config("tools", "output_limit")
+        )
         self._solr_fields = self._get_solr_fields()
 
     @staticmethod

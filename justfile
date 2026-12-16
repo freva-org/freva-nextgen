@@ -78,6 +78,7 @@ default:
     @echo "  keycloak    http://keycloak.localhost:{{ FREVA_DEV_PORT }}  (admin: keycloak / secret, you: ${USER:-$(id -un)} / secret)"
     @echo "  jobgate     http://jobgate.localhost:{{ FREVA_DEV_PORT }}/api/docs  (just dev; caller token jgc_dev-freva)"
     @echo "  docs        http://docs.localhost:{{ FREVA_DEV_PORT }}  (just dev; live reload)"
+    @echo "  tools       freva-client tool register dev-env/tools/hello/freva-tool.toml --host localhost:{{ FREVA_DEV_PORT }}  (just dev; as yourself, an admin)"
     @echo "  python      {{ PY }}  (PY=3.14 just ...)"
 
 # --- setup ------------------------------------------------------------------

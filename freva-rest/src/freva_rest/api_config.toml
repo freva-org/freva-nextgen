@@ -43,6 +43,27 @@ token_max_days = 365
 admin_token_max_days = 30
 
 
+[tools]
+# Running tools (freva's analysis tools) as HPC jobs through a jobgate.
+# Its caller token (API_JOBGATE_CALLER_TOKEN) and the key that encrypts the
+# users' gateway tokens (API_JOBGATE_TOKEN_KEY) are secrets: environment
+# only, never in this file.
+
+# The jobgate's base URL; empty: tools can be browsed but not run.
+jobgate_url = ""
+
+# Where a run writes, on the HPC file system. {user}, {project}, {tool}
+# and {run} are filled in; ~ is the user's home there.
+output_dir = "~/freva/runs/{tool}/{run}"
+
+# The most files one search of a tool may hand a run; a larger result
+# fails when the run is submitted.
+max_files = 20000
+
+# The most output (stdout and stderr) kept of a run, in MB.
+output_limit = 50
+
+
 [solr]
 # Solr is used for indexing and querying metadata of multi-version datasets.
 
