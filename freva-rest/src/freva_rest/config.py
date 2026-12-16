@@ -230,6 +230,17 @@ class ServerConfig(BaseModel):
             ),
         ),
     ] = os.getenv("API_ADMIN_ROLE", "")
+    static_url: Annotated[
+        str,
+        Field(
+            title="Static files",
+            description=(
+                "Base URL of a place (e.g. a CDN) serving the static files of "
+                "the API reference page under their generic names; empty: "
+                "freva-rest serves them itself."
+            ),
+        ),
+    ] = os.getenv("API_STATIC_URL", "")
     token_max_days: Annotated[
         int,
         Field(
@@ -481,6 +492,9 @@ class ServerConfig(BaseModel):
         )
         self.admin_role = (
             self.admin_role or self._read_config("oidc", "admin_role") or "freva.admin"
+        )
+        self.static_url = self.static_url or str(
+            self._read_config("restAPI", "static_url") or ""
         )
         self.token_max_days = self.token_max_days or int(
             self._read_config("restAPI", "token_max_days")

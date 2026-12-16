@@ -24,6 +24,12 @@ services = ["databrowser", "zarr-stream"]
 # "https://www.my-server.org". Leave this empty if no reverse proxy is used.
 proxy = ""
 
+# Where the static files of the API reference page (/api/freva-nextgen/help)
+# come from: empty, freva-rest serves them itself; or the base URL of a
+# place serving the same generic names, e.g. a CDN filled with
+# `freva-rest-docs static <dir>`.
+static_url = ""
+
 # SHA-256 hashes of read-only service tokens. Every request needs a login;
 # a website that should be readable without one (e.g. a public data
 # portal) gets a service token that its web server adds to the requests.

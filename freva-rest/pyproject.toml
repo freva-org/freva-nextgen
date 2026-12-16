@@ -54,6 +54,7 @@ dependencies = [
 [project.scripts]
 freva-rest-server = "freva_rest.cli:cli"
 freva-rest-token = "freva_rest.tokens:main"
+freva-rest-docs = "freva_rest.help:main"
 [project.urls]
 Documentation = "https://freva-org.github.io/freva-nextgen"
 Issues = "https://github.com/freva-org/freva-nextgen/issues"
@@ -82,4 +83,4 @@ docs = ["sphinx-execute-code-python3",
         "pydata-sphinx-theme"
         ]
 [package-data]
-freva_rest = ["py.typed", "*.toml", "*.ico", "mock/*.json"]
+freva_rest = ["py.typed", "*.toml", "*.ico", "mock/*.json", "static/*"]

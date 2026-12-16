@@ -26,14 +26,21 @@ from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI
-from fastapi.openapi.docs import get_redoc_html
 from fastapi.requests import Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from freva_rest import __version__
 
 from .auth import auth_router
 from .config import ServerConfig
+from .help import (
+    ASSETS,
+    HELP_PATH,
+    OPENAPI_PATH,
+    STATIC_PATH,
+    api_reference_page,
+    asset_path,
+)
 from .logger import QuietedLoggers, logger, reset_loggers
 from .loop import get_async_model
 from .search import BackendUnavailable, InvalidField
@@ -186,15 +193,15 @@ app = FastAPI(
     title="Freva RestAPI",
     version=__version__,
     description=__doc__,
-    openapi_url="/api/freva-nextgen/help/openapi.json",
+    openapi_url=OPENAPI_PATH,
     docs_url=None,
+    redoc_url=None,
     openapi_tags=metadata_tags,
     lifespan=lifespan,
     contact={"name": "DKRZ, Clint", "email": "freva@dkrz.de"},
     license_info={
         "name": "BSD 2-Clause License",
         "url": "https://opensource.org/license/bsd-2-clause",
-        "x-logo": {"url": "https://freva-org.github.io/freva-nextgen/_static/logo.png"},
     },
 )
 
@@ -228,13 +235,22 @@ app.include_router(auth_router)
 # ---------------------------------------------------------------------------
 
 
-@app.get("/api/freva-nextgen/help", include_in_schema=False)
-async def custom_redoc_ui_html(request: Request) -> HTMLResponse:
-    return get_redoc_html(
-        openapi_url="/api/freva-nextgen/help/openapi.json",
-        title="Freva RestAPI",
-        redoc_favicon_url="/favicon.ico",
-    )
+@app.get(HELP_PATH, include_in_schema=False)
+async def api_reference(request: Request) -> HTMLResponse:
+    """The API reference (Scalar)."""
+    return HTMLResponse(api_reference_page(static_url=server_config.static_url))
+
+
+@app.get(f"{STATIC_PATH}/{{name}}", include_in_schema=False)
+async def static_file(name: str) -> Response:
+    """A static file of the API reference page, under its generic name."""
+    asset = ASSETS.get(name)
+    if asset is None:
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
+    headers = {"Cache-Control": "public, max-age=86400"}
+    if asset.gzip:
+        headers["Content-Encoding"] = "gzip"
+    return FileResponse(asset_path(name), media_type=asset.media_type, headers=headers)
 
 
 @app.get("/api/freva-nextgen/ping", tags=["System"], summary="Health check endpoint")

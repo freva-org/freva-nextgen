@@ -40,6 +40,12 @@ Added
 
 Changed
 """""""
+- The API reference at ``/api/freva-nextgen/help`` is Scalar instead of
+  ReDoc. freva-rest serves its files itself, under generic names below
+  ``/api/freva-nextgen/static/``, or ``API_STATIC_URL`` (``static_url``)
+  names another place serving them, e.g. a CDN.
+  ``freva-rest-docs static <dir>`` copies the files there,
+  ``freva-rest-docs openapi <file>`` writes the OpenAPI schema.
 - freva-client needs ``py-oidc-auth-client>=2611.0.0``, freva-rest
   ``py-oidc-auth>=2612.1.0``.
 - ``freva-client auth`` is a command group now: ``freva-client auth``
