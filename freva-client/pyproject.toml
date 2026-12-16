@@ -37,7 +37,7 @@ dependencies = [
 [project.scripts]
 freva-client = "freva_client:cli.app"
 [project.urls]
-Documentation = "https://freva-org.github.io/freva-nextgen"
+Documentation = "https://freva-nextgen.readthedocs.io"
 Issues = "https://github.com/freva-org/freva-nextgen/issues"
 Source = "https://github.com/freva-org/freva-nextgen/"
 

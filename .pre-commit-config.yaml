@@ -45,7 +45,7 @@ repos:
         entry: just spell
         language: system
         types: [text]
-        files: ^docs/source/
+        files: ^docs/.*\.md$
         require_serial: true
         stages: [pre-commit]
 

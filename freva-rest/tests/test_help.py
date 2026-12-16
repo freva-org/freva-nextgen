@@ -28,6 +28,8 @@ def test_asset_urls() -> None:
 
 def test_page() -> None:
     page = api_reference_page(static_url="https://cdn.example.org/freva")
+    assert "&quot;showDeveloperTools&quot;: &quot;never&quot;" in page
+    assert "&quot;telemetry&quot;: false" in page
     assert '<script src="https://cdn.example.org/freva/api-reference.js">' in page
     assert "&quot;url&quot;: &quot;/api/freva-nextgen/help/openapi.json&quot;" in page
     assert "<title>Freva RestAPI</title>" in page
@@ -59,4 +61,9 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     main(["openapi", str(tmp_path / "ref" / "openapi.json")])
     schema = json.loads((tmp_path / "ref" / "openapi.json").read_text())
     assert schema["openapi"].startswith("3") and schema["paths"]
+    main(["reference", str(tmp_path / "docs")])
+    page = (tmp_path / "docs" / "index.html").read_text()
+    assert '<script src="./api-reference.js">' in page
+    assert "&quot;url&quot;: &quot;openapi.json&quot;" in page
+    assert (tmp_path / "docs" / "openapi.json").is_file()
     assert "Wrote" in capsys.readouterr().out

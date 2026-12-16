@@ -180,10 +180,10 @@ def create_token(
 
     Examples
     --------
-    .. code-block:: python
-
-        from freva_client.api_tokens import create_token
-        token = create_token("batch jobs", scopes=["search", "zarr"])
+    ```python
+    from freva_client.api_tokens import create_token
+    token = create_token("batch jobs", scopes=["search", "zarr"])
+    ```
     """
     api_url, headers = _login(host)
     body = {

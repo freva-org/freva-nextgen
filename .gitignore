@@ -75,8 +75,6 @@ instance/
 .scrapy
 
 # Sphinx documentation
-docs/_build/
-docs/source/_static/switcher.json
 # PyBuilder
 target/
 
@@ -146,3 +144,11 @@ stac-catalog*
 
 # jobgate for `just dev`: a clone of its own (just jobgate-src), never part of this repository
 /jobgate/
+
+# Docs: the built site and the files dev-env/docs.py writes before a build
+site/
+docs/snippets/
+docs/reference/
+docs/admin/settings.md
+docs/llms.txt
+docs/llms-full.txt

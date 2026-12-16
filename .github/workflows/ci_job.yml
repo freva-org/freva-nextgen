@@ -134,13 +134,7 @@ jobs:
       - name: Docs
         if: ${{ !cancelled() }}
         shell: bash -l {0}
-        run: |
-          $JUST certs
-          docker compose -f dev-env/docker-compose.yaml up -d
-          $JUST wait-oidc
-          # The docs run examples against a live API with mock data.
-          python run_server.py --config dev-env/api_config.toml --debug --dev -p 7777
-          $JUST docs
+        run: $JUST docs
 
   # One job per suite and Python version. The client and the worker are
   # installed by users on many Pythons, so they get the whole matrix;

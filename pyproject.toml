@@ -112,16 +112,10 @@ commands =
 description = "Create the documentation."
 deps = -e ./freva-rest[docs]
        -e ./freva-client
-       -e ./freva-data-portal-worker[full]
        codespell
-       IPython
-setenv =
-    FREVA_CONFIG = {toxinidir}/dev-env/freva.toml
-    FREVA_NO_RICH_PANELS = 1
-allowlist_externals = make
-commands = codespell {posargs: --quiet-level=2} docs/source
-           make -C docs clean
-           make -C docs html
+commands = codespell {posargs: --quiet-level=2} --skip=docs/reference,docs/snippets,docs/assets docs
+           python dev-env/docs.py
+           zensical build --clean
 [testenv:lint]
 description = "Check code quality."
 skip_install = true

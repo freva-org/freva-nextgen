@@ -64,74 +64,6 @@ jobs:
   tests:
     uses: ./.github/workflows/ci_job.yml
 
-  docs:
-    runs-on: ubuntu-latest
-    needs: [tests, release-type-determination]
-    if: needs.release-type-determination.outputs.is_prerelease == 'false'
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - name: Setup micromamba
-        uses: mamba-org/setup-micromamba@v1
-        with:
-          micromamba-version: "latest"
-          environment-name: freva
-          cache-environment: true
-          cache-downloads: true
-          create-args: >-
-            python=3.13
-            gdal
-            rasterio
-            pip
-          condarc: |
-            channels:
-              - conda-forge
-            channel_priority: strict
-          init-shell: bash
-      - name: Install freva rest dependencies
-        shell: bash -l {0}
-        run: |
-          python3 -m pip install -e ./freva-rest[dev] ./freva-data-portal-worker
-      - name: Generate self signed keys
-        shell: bash -l {0}
-        run: python dev-env/config/dev-utils.py gen-certs
-      - name: Set up services
-        shell: bash -l {0}
-        run: |
-          docker compose -f dev-env/docker-compose.yaml up -d --remove-orphans
-      - name: Waiting for keycloak
-        shell: bash -l {0}
-        run: >
-          python dev-env/config/dev-utils.py oidc
-          http://localhost:8080/realms/freva/.well-known/openid-configuration
-      - name: Starting the local server
-        shell: bash -l {0}
-        env:
-          VIRTUALENV_SYSTEM_SITE_PACKAGES: "1"
-        run: |
-          python run_server.py --config dev-env/api_config.toml --debug --dev -p 7777
-      - name: Creating docs
-        shell: bash -l {0}
-        env:
-          VIRTUALENV_SYSTEM_SITE_PACKAGES: "1"
-        run: tox -e docs
-      - name: Setup Pages
-        uses: actions/configure-pages@v2
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          # Upload entire repository
-          path: './docs/build/html'
-      - name: Deploy
-        uses: peaceiris/actions-gh-pages@v3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./docs/build/html
-
   build-and-push-image:
     runs-on: ubuntu-latest
     needs: [tests, release-type-determination]
@@ -203,7 +135,7 @@ jobs:
 
   pypi:
     name: Create Pip package
-    needs: [tests, build-and-push-image, docs, release-type-determination]
+    needs: [tests, build-and-push-image, release-type-determination]
     if: needs.release-type-determination.outputs.is_prerelease == 'false'
     runs-on: ubuntu-latest
     environment: pypi
@@ -239,7 +171,7 @@ jobs:
 
   bump-databrowser-version:
     runs-on: ubuntu-latest
-    needs: [build-and-push-image, docs, release-type-determination]
+    needs: [build-and-push-image, release-type-determination]
     if: needs.release-type-determination.outputs.is_prerelease == 'false'
     steps:
       - name: Checkout repository

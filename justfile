@@ -53,7 +53,8 @@ export HOST_GID := if compose =~ "podman" { "" } else { `id -g` }
 export FREVA_DATA_DIR := env("FREVA_DATA_DIR", env("HOME", "/tmp"))
 # The front door of `just dev` (compose alone leaves it random): Caddy,
 # routing by host name to freva-rest (localhost, rest.localhost), Keycloak
-# (keycloak.localhost) and jobgate (jobgate.localhost); see dev-env/caddy.
+# (keycloak.localhost), jobgate (jobgate.localhost) and the docs
+# (docs.localhost); see dev-env/caddy.
 export FREVA_DEV_PORT := env("FREVA_DEV_PORT", "7777")
 # Where jobgate's jobs write their output, on the host
 export FREVA_JOBGATE_OUTPUT := env("FREVA_JOBGATE_OUTPUT", "/tmp/freva-jobgate")
@@ -76,6 +77,7 @@ default:
     @echo "  freva-rest  http://localhost:{{ FREVA_DEV_PORT }}/api/freva-nextgen/help  (just dev; also rest.localhost)"
     @echo "  keycloak    http://keycloak.localhost:{{ FREVA_DEV_PORT }}  (admin: keycloak / secret, you: ${USER:-$(id -un)} / secret)"
     @echo "  jobgate     http://jobgate.localhost:{{ FREVA_DEV_PORT }}/api/docs  (just dev; caller token jgc_dev-freva)"
+    @echo "  docs        http://docs.localhost:{{ FREVA_DEV_PORT }}  (just dev; live reload)"
     @echo "  python      {{ PY }}  (PY=3.14 just ...)"
 
 # --- setup ------------------------------------------------------------------
@@ -96,7 +98,7 @@ certs:
 dev: up jobgate-src
     mkdir -p "$FREVA_JOBGATE_OUTPUT"
     JOBGATE_HASH=$(cat jobgate/pyproject.toml jobgate/dev-env/Containerfile jobgate/dev-env/cluster/setup.sh | sha256sum | cut -c1-12) \
-      {{ dc }} --profile dev up caddy rest loader jobgate-keycloak jobgate
+      {{ dc }} --profile dev up caddy rest loader docs jobgate-keycloak jobgate
 
 # Get jobgate next to freva-rest (./jobgate): clone it, or fast-forward a clean main; any other state is yours and left alone
 [group('stack')]
@@ -204,10 +206,10 @@ types:
 checks:
     {{ run }} -T tools bash -c "just lint && just types"
 
-# Build the docs into docs/build/html; the examples run against freva-rest
+# Build the docs into site/ (`just dev` serves them live at docs.localhost)
 [group('quality')]
-docs: up
-    {{ run }} -T dev just docs
+docs:
+    {{ run }} -T tools just docs
 
 # Lint, types, docs and all tests, as CI runs them
 [group('quality')]

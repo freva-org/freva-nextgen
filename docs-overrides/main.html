@@ -1,0 +1,7 @@
+{#- Point AI agents at the docs made for them (dev-env/docs.py writes them). -#}
+{% extends "base.html" %}
+{% block extrahead %}
+  {{ super() }}
+  <link rel="alternate" type="text/markdown" href="{{ config.site_url }}llms.txt" title="llms.txt">
+  <link rel="alternate" type="text/markdown" href="{{ config.site_url }}llms-full.txt" title="llms-full.txt">
+{% endblock %}

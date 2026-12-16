@@ -44,7 +44,7 @@ class databrowser:
     use wild cards such as \\*, ? or any regular expression.
 
     Parameters
-    ~~~~~~~~~~
+    ----------
 
     facets: str
         If you are not sure about the correct search key's you can use
@@ -57,7 +57,7 @@ class databrowser:
     flavour: str, default: freva
         The Data Reference Syntax (DRS) standard specifying the type of climate
         datasets to query. You can get an overview by using the
-        :py:meth:databrowser.overview class method to retrieve information
+        `databrowser.overview` class method to retrieve information
         on the available search flavours and their different search keys.
     time: str, default: ""
         Special search key to refine/subset search results by time.
@@ -66,7 +66,9 @@ class databrowser:
         ``%Y-%m-%dT%H:%M to %Y-%m-%dT%H:%M`` for time ranges or
         ``%Y-%m-%dT%H:%M`` for single time stamps.
 
-        .. note:: You don't have to give the full string format to subset time
+        !!! note
+
+            You don't have to give the full string format to subset time
                 steps ``%Y``, ``%Y-%m`` etc are also valid.
 
     time_select: str, default: flexible
@@ -108,7 +110,7 @@ class databrowser:
     zarr_options: dict, default: None
         Set additional options for creating the dynamic zarr streams. You can
         set the following options
-        (see also :class:`freva_client.utils.types.ZarrOptions`):
+        (see also [`ZarrOptions`][freva_client.utils.types.ZarrOptions]):
 
         **Public urls:** If you wish to create public instead of a
         private url that expires in one hour you can set:
@@ -150,7 +152,7 @@ class databrowser:
 
 
     Attributes
-    ~~~~~~~~~~
+    ----------
 
     url: str
         the url of the currently selected databrowser api server
@@ -160,57 +162,57 @@ class databrowser:
 
 
     Examples
-    ~~~~~~~~
+    --------
 
     Search for the cmorph datasets. Suppose we know that the experiment name
     of this dataset is cmorph therefore we can create in instance of the
     databrowser class using the ``experiment`` search constraint.
     If you just 'print' the created object you will get a quick overview:
 
-    .. code-block:: python
-
-        from freva_client import databrowser
-        db = databrowser(experiment="cmorph", uniq_key="uri")
-        print(db)
+    ```python
+    from freva_client import databrowser
+    db = databrowser(experiment="cmorph", uniq_key="uri")
+    print(db)
+    ```
 
     After having created the search object you can acquire different kinds of
     information like the number of found objects:
 
-    .. code-block:: python
-
-        from freva_client import databrowser
-        db = databrowser(experiment="cmorph", uniq_key="uri")
-        print(len(db))
-        # Get all the search keys associated with this search
+    ```python
+    from freva_client import databrowser
+    db = databrowser(experiment="cmorph", uniq_key="uri")
+    print(len(db))
+    # Get all the search keys associated with this search
+    ```
 
     Or you can retrieve the combined metadata of the search objects.
 
-    .. code-block:: python
-
-        from freva_client import databrowser
-        db = databrowser(experiment="cmorph", uniq_key="uri")
-        print(db.metadata)
+    ```python
+    from freva_client import databrowser
+    db = databrowser(experiment="cmorph", uniq_key="uri")
+    print(db.metadata)
+    ```
 
     Most importantly you can retrieve the locations of all encountered objects
 
-    .. code-block:: python
-
-        from freva_client import databrowser
-        db = databrowser(experiment="cmorph", uniq_key="uri")
-        for file in db:
-            pass
-        all_files = sorted(db)
-        print(all_files[0])
+    ```python
+    from freva_client import databrowser
+    db = databrowser(experiment="cmorph", uniq_key="uri")
+    for file in db:
+        pass
+    all_files = sorted(db)
+    print(all_files[0])
+    ```
 
 
     You can also set a different flavour, for example according to cmip6
     standard:
 
-    .. code-block:: python
-
-        from freva_client import databrowser
-        db = databrowser(flavour="cmip6", experiment_id="cmorph")
-        print(db.metadata)
+    ```python
+    from freva_client import databrowser
+    db = databrowser(flavour="cmip6", experiment_id="cmorph")
+    print(db.metadata)
+    ```
 
     **Additional zarr options:***
 
@@ -219,12 +221,12 @@ class databrowser:
     for getting all ocean reanalysis datasets you can apply the 'reana*'
     search key as a positional argument:
 
-    .. code-block:: python
-
-        from freva_client import databrowser
-        db = databrowser("reana*", realm="ocean", flavour="cmip6")
-        for file in db:
-            print(file)
+    ```python
+    from freva_client import databrowser
+    db = databrowser("reana*", realm="ocean", flavour="cmip6")
+    for file in db:
+        print(file)
+    ```
 
     If you don't have direct access to the data, for example because you are
     not directly logged in to the computer where the data is stored you can
@@ -233,56 +235,56 @@ class databrowser:
     mind that zarr streams if not accessed in time will expire. Since the
     data can be accessed from anywhere you will also have to authenticate
     before you are able to access the data. Refer also to the
-    :py:meth:`freva_client.authenticate` method.
+    [`freva_client.authenticate`][freva_client.authenticate] method.
 
-    .. code-block:: python
-
-        from freva_client import databrowser
-        db = databrowser(dataset="cmip6-fs", stream_zarr=True)
-        zarr_files = list(db)
+    ```python
+    from freva_client import databrowser
+    db = databrowser(dataset="cmip6-fs", stream_zarr=True)
+    zarr_files = list(db)
+    ```
 
     After you have created the paths to the zarr files you can open them
 
-    .. code-block:: python
-
-        from freva_client import authenticate
-        token_info = authenticate()["headers"]
-        import xarray as xr
-        dset = xr.open_dataset(
-           zarr_files[0],
-           chunks="auto",
-           engine="zarr",
-           storage_options=token_info,
-        )
+    ```python
+    from freva_client import authenticate
+    token_info = authenticate()["headers"]
+    import xarray as xr
+    dset = xr.open_dataset(
+       zarr_files[0],
+       chunks="auto",
+       engine="zarr",
+       storage_options=token_info,
+    )
+    ```
 
     In many cases it is more useful to combine multiple source files into
     `one` aggregated dataset. Aggregation instructions can be set by by using
-    the :py:meth:`freva_client.databrowser.aggregate` method.
+    the `freva_client.databrowser.aggregate` method.
     If the set  ``{"aggregate": "auto"`` the service will try to infer the best
     aggregation.
 
-    .. code-block:: python
+    ```python
+    from freva_client import authenticate, databrowser
+    storage_options = authenticate()["headers"]
 
-        from freva_client import authenticate, databrowser
-        storage_options = authenticate()["headers"]
-
-        db = databrowser(dataset="agg")
-        dset = xr.open_zarr(
-            db.aggregate("auto"),
-            storage_options=storage_options
-        )
+    db = databrowser(dataset="agg")
+    dset = xr.open_zarr(
+        db.aggregate("auto"),
+        storage_options=storage_options
+    )
+    ```
 
     You can also be more specific on the aggregation operation
 
-    .. code-block:: python
-
-        from freva_client import databrowser
-        storage_options = authenticate()["headers"]
-        db = databrowser(dataset="agg")
-        dset = xr.open_zarr(
-            db.aggregate("concat", join="inner", dim="ensemble"),
-            storage_options=storage_options
-        )
+    ```python
+    from freva_client import databrowser
+    storage_options = authenticate()["headers"]
+    db = databrowser(dataset="agg")
+    dset = xr.open_zarr(
+        db.aggregate("concat", join="inner", dim="ensemble"),
+        storage_options=storage_options
+    )
+    ```
 
 
     Both of the above examples with result in a unified zarr store that
@@ -292,25 +294,25 @@ class databrowser:
     zarr url which can be accessed without authentication. Anyone with this
     url can access the zarr data store.
 
-    .. code-block:: python
-
-        from freva_client import databrowser
-        db = databrowser(dataset="cmip6-fs",
-                         stream_zarr=True,
-                         zarr_options={"public": True, "ttl_seconds": 60)
-             )
-        public_zarr_files = list(db)
+    ```python
+    from freva_client import databrowser
+    db = databrowser(dataset="cmip6-fs",
+                     stream_zarr=True,
+                     zarr_options={"public": True, "ttl_seconds": 60)
+         )
+    public_zarr_files = list(db)
+    ```
 
     You can also filter the metadata to only include specific facets.
 
-    .. code-block:: python
-
-        from freva_client import databrowser
-        db = databrowser(
-            "era5*",
-            realm="atmos",
-        )[['project', 'model', 'experiment']]
-        print(db.metadata)
+    ```python
+    from freva_client import databrowser
+    db = databrowser(
+        "era5*",
+        realm="atmos",
+    )[['project', 'model', 'experiment']]
+    print(db.metadata)
+    ```
 
     Depending on how you would like to access the data different chunk sizes
     can make the data access more performant. ``freva_client`` defines two
@@ -328,19 +330,19 @@ class databrowser:
     For example you can request an access pattern optimize for time series
     analysis using the fowlloing ``zarr_options``
 
-    .. code-block:: python
-
-        from freva_client.zarr_utils import convert
-        urls = convert(
-            "/mnt/data/test1.nc",
-            "/mnt/data/test2.nc",
-            zarr_options={"public": True,
-                          "ttl_seconds": 86400,
-                          "chunk_size": 2,
-                          "access_pattern": "time_series"
-                          }
-        )
-        dset = xr.open_zarr(urls[0])
+    ```python
+    from freva_client.zarr_utils import convert
+    urls = convert(
+        "/mnt/data/test1.nc",
+        "/mnt/data/test2.nc",
+        zarr_options={"public": True,
+                      "ttl_seconds": 86400,
+                      "chunk_size": 2,
+                      "access_pattern": "time_series"
+                      }
+    )
+    dset = xr.open_zarr(urls[0])
+    ```
 
 
     For a ``map`` access pattern that optimises the chunk size for map based
@@ -349,19 +351,19 @@ class databrowser:
     For example instead of reading one time step after another read 100 time steps
     at once.
 
-     .. code-block:: python
-
-        from freva_client.zarr_utils import convert
-        urls = convert(
-            "/mnt/data/test1.nc",
-            "/mnt/data/test2.nc",
-            zarr_options={"public": True,
-                          "ttl_seconds": 86400,
-                          "chunk_size": 2,
-                          "map_primary_chunksize": 100
-                          }
-        )
-        dset = xr.open_zarr(urls[0])
+     ```python
+     from freva_client.zarr_utils import convert
+     urls = convert(
+         "/mnt/data/test1.nc",
+         "/mnt/data/test2.nc",
+         zarr_options={"public": True,
+                       "ttl_seconds": 86400,
+                       "chunk_size": 2,
+                       "map_primary_chunksize": 100
+                       }
+     )
+     dset = xr.open_zarr(urls[0])
+     ```
 
     """
 
@@ -492,11 +494,11 @@ class databrowser:
         """Query the total number of found objects.
 
         Examples
-        ~~~~~~~~
-        .. code-block:: python
-
-            from freva_client import databrowser
-            print(len(databrowser(experiment="cmorph")))
+        --------
+        ```python
+        from freva_client import databrowser
+        print(len(databrowser(experiment="cmorph")))
+        ```
 
 
         """
@@ -545,7 +547,7 @@ class databrowser:
         ``dim`` and ``group_by`` parameters to fine the the aggregation.
 
         Parameters
-        ~~~~~~~~~~
+        ----------
 
         how: str, choices: auto, merge, concat
             String indicating how the aggregation should be done:
@@ -599,7 +601,7 @@ class databrowser:
         zarr_options: dict, default: None
             Set additional options for creating the dynamic zarr streams. You can
             set the following options
-            (see also :class:`freva_client.utils.types.ZarrOptions`):
+            (see also [`ZarrOptions`][freva_client.utils.types.ZarrOptions]):
 
             **Public urls:** If you wish to create public instead of a
             private url that expires in one hour you can set:
@@ -636,30 +638,30 @@ class databrowser:
             unreduced stores are streamed raw.
 
         Examples
-        ~~~~~~~~
+        --------
 
-        .. code-block:: python
+        ```python
+        from freva_client import authenticate, databrowser
+        storage_options = authenticate()["headers"]
 
-            from freva_client import authenticate, databrowser
-            storage_options = authenticate()["headers"]
-
-            db = databrowser(dataset="agg")
-            dset = xr.open_zarr(
-                db.aggregate("auto"),
-                storage_options=storage_options
-            )
+        db = databrowser(dataset="agg")
+        dset = xr.open_zarr(
+            db.aggregate("auto"),
+            storage_options=storage_options
+        )
+        ```
 
         You can also be more specific on the aggregation operation
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            storage_options = authenticate()["headers"]
-            db = databrowser(dataset="agg")
-            dset = xr.open_zarr(
-                db.aggregate("concat", join="inner", dim="ensemble"),
-                storage_options=storage_options
-            )
+        ```python
+        from freva_client import databrowser
+        storage_options = authenticate()["headers"]
+        db = databrowser(dataset="agg")
+        dset = xr.open_zarr(
+            db.aggregate("concat", join="inner", dim="ensemble"),
+            storage_options=storage_options
+        )
+        ```
 
         Depending on how you would like to access the data different chunk sizes
         can make the data access more performant. ``freva_client`` defines two
@@ -677,19 +679,19 @@ class databrowser:
         For example you can request an access pattern optimize for time series
         analysis using the fowlloing ``zarr_options``
 
-        .. code-block:: python
-
-            from freva_client.zarr_utils import convert
-            urls = convert(
-                "/mnt/data/test1.nc",
-                "/mnt/data/test2.nc",
-                zarr_options={"public": True,
-                              "ttl_seconds": 86400,
-                              "chunk_size": 2,
-                              "access_pattern": "time_series"
-                              }
-            )
-            dset = xr.open_zarr(urls[0])
+        ```python
+        from freva_client.zarr_utils import convert
+        urls = convert(
+            "/mnt/data/test1.nc",
+            "/mnt/data/test2.nc",
+            zarr_options={"public": True,
+                          "ttl_seconds": 86400,
+                          "chunk_size": 2,
+                          "access_pattern": "time_series"
+                          }
+        )
+        dset = xr.open_zarr(urls[0])
+        ```
 
 
         For a ``map`` access pattern that optimises the chunk size for map based
@@ -698,19 +700,19 @@ class databrowser:
         For example instead of reading one time step after another read 100 time steps
         at once.
 
-         .. code-block:: python
-
-            from freva_client.zarr_utils import convert
-            urls = convert(
-                "/mnt/data/test1.nc",
-                "/mnt/data/test2.nc",
-                zarr_options={"public": True,
-                              "ttl_seconds": 86400,
-                              "chunk_size": 2,
-                              "map_primary_chunksize": 100
-                              }
-            )
-            dset = xr.open_zarr(urls[0])
+         ```python
+         from freva_client.zarr_utils import convert
+         urls = convert(
+             "/mnt/data/test1.nc",
+             "/mnt/data/test2.nc",
+             zarr_options={"public": True,
+                           "ttl_seconds": 86400,
+                           "chunk_size": 2,
+                           "map_primary_chunksize": 100
+                           }
+         )
+         dset = xr.open_zarr(urls[0])
+         ```
 
         """
         paths = list(self._iter(to_zarr=False))
@@ -737,28 +739,28 @@ class databrowser:
         """Get the current OAuth2 token - if it is still valid.
 
         Returns
-        ~~~~~~~
+        -------
         Token:
             If the OAuth2 token exists,is valid and can be used it will
             be returned, None otherwise.
 
         Examples
-        ~~~~~~~~
+        --------
 
-        .. code-block:: python
+        ```python
+        import xarray as xr
 
-            import xarray as xr
-
-            from freva_client import databrowser
-            db = databrowser(dataset="cmip6-hsm", stream_zarr=True)
-            dset = xr.open_dataset(
-               zarr_files[0],
-               chunks="auto",
-               engine="zarr",
-               storage_options={"headers":
-                    {"Authorization": f"Bearer {db.auth_token['access_token']}"}
-               }
-            )
+        from freva_client import databrowser
+        db = databrowser(dataset="cmip6-hsm", stream_zarr=True)
+        dset = xr.open_dataset(
+           zarr_files[0],
+           chunks="auto",
+           engine="zarr",
+           storage_options={"headers":
+                {"Authorization": f"Bearer {db.auth_token['access_token']}"}
+           }
+        )
+        ```
         """
 
         token: Optional[Token] = None
@@ -789,24 +791,24 @@ class databrowser:
         also choose to stream the files via zarr.
 
         Returns
-        ~~~~~~~
+        -------
         intake_esm.core.esm_datastore: intake-esm catalogue.
 
         Raises
-        ~~~~~~
+        ------
         ValueError: If user is not authenticated or catalogue creation failed.
 
         Examples
-        ~~~~~~~~
+        --------
         Let's create an intake-esm catalogue that points points allows for
         streaming the target data as zarr:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            db = databrowser(dataset="cmip6-hsm", stream_zarr=True)
-            cat = db.intake_catalogue()
-            print(cat.df)
+        ```python
+        from freva_client import databrowser
+        db = databrowser(dataset="cmip6-hsm", stream_zarr=True)
+        cat = db.intake_catalogue()
+        print(cat.df)
+        ```
         """
         with NamedTemporaryFile(suffix=".json") as temp_f:
             self._create_intake_catalogue_file(temp_f.name)
@@ -824,7 +826,7 @@ class databrowser:
         the search.
 
         Parameters
-        ~~~~~~~~~~
+        ----------
         filename: str, default: None
             The filename of the STAC catalogue. If not given
             or doesn't exist the STAC catalogue will be saved
@@ -833,27 +835,27 @@ class databrowser:
             Additional keyword arguments to be passed to the request.
 
         Returns
-        ~~~~~~~
+        -------
         BinaryIO
         A zip file stream
 
         Raises
-        ~~~~~~
+        ------
         ValueError: If stac-catalogue creation failed.
 
         Examples
-        ~~~~~~~~
+        --------
         Let's create a static STAC catalogue:
 
-        .. code-block:: python
+        ```python
+        from tempfile import mktemp
+        temp_path = mktemp(suffix=".zip")
 
-            from tempfile import mktemp
-            temp_path = mktemp(suffix=".zip")
-
-            from freva_client import databrowser
-            db = databrowser(dataset="cmip6-hsm")
-            db.stac_catalogue(filename=temp_path)
-            print(f"STAC catalog saved to: {temp_path}")
+        from freva_client import databrowser
+        db = databrowser(dataset="cmip6-hsm")
+        db.stac_catalogue(filename=temp_path)
+        print(f"STAC catalog saved to: {temp_path}")
+        ```
 
         """
 
@@ -911,7 +913,7 @@ class databrowser:
         """Count the number of objects in the databrowser.
 
         Parameters
-        ~~~~~~~~~~
+        ----------
 
         facets: str
             If you are not sure about the correct search key's you can use
@@ -928,7 +930,9 @@ class databrowser:
             ``%Y-%m-%dT%H:%M`` to ``%Y-%m-%dT%H:%M`` for time ranges and
             ``%Y-%m-%dT%H:%M``.
 
-            .. note:: You don't have to give the full string format to subset time
+            !!! note
+
+                You don't have to give the full string format to subset time
                     steps ``%Y``, ``%Y-%m`` etc are also valid.
 
         time_select: str, default: flexible
@@ -971,43 +975,43 @@ class databrowser:
             the whole dataset will be queried.
 
         Returns
-        ~~~~~~~
+        -------
         dict[str, int]:
             Dictionary with the number of objects for each search facet/key
             is given.
 
         Examples
-        ~~~~~~~~
+        --------
 
-        .. code-block:: python
+        ```python
+        from freva_client import databrowser
+        print(databrowser.count_values(experiment="cmorph"))
+        ```
 
-            from freva_client import databrowser
-            print(databrowser.count_values(experiment="cmorph"))
-
-        .. code-block:: python
-
-            from freva_client import databrowser
-            print(databrowser.count_values("model"))
+        ```python
+        from freva_client import databrowser
+        print(databrowser.count_values("model"))
+        ```
 
         Sometimes you don't exactly know the exact names of the search keys and
         want retrieve all file objects that match a certain category. For
         example for getting all ocean reanalysis datasets you can apply the
         'reana*' search key as a positional argument:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            print(databrowser.count_values("reana*", realm="ocean", flavour="cmip6"))
+        ```python
+        from freva_client import databrowser
+        print(databrowser.count_values("reana*", realm="ocean", flavour="cmip6"))
+        ```
 
         Count only specific facets:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            era5_counts = databrowser.count_values(
-                "era5*",
-            )[['project', 'model']]
-            print(era5_counts)
+        ```python
+        from freva_client import databrowser
+        era5_counts = databrowser.count_values(
+            "era5*",
+        )[['project', 'model']]
+        print(era5_counts)
+        ```
         """
         this = cls(
             *facets,
@@ -1039,27 +1043,27 @@ class databrowser:
         for retrieving metadata of object stores or file/directory names.
 
         Examples
-        ~~~~~~~~
+        --------
 
         Reverse search: retrieving meta data from a known file
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            db = databrowser(uri="slk:///arch/*/CPC/*")
-            print(db.metadata)
+        ```python
+        from freva_client import databrowser
+        db = databrowser(uri="slk:///arch/*/CPC/*")
+        print(db.metadata)
+        ```
 
         To retrieve only a limited set of metadata you can
         specify the facets you are interested in:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            db = databrowser(
-                "era5*",
-                realm="atmos",
-            )
-            print(db.metadata[['project', 'model', 'experiment']])
+        ```python
+        from freva_client import databrowser
+        db = databrowser(
+            "era5*",
+            realm="atmos",
+        )
+        print(db.metadata[['project', 'model', 'experiment']])
+        ```
 
 
         """
@@ -1097,7 +1101,7 @@ class databrowser:
         like model, experiment etc.
 
         Parameters
-        ~~~~~~~~~~
+        ----------
 
         facets: str
             If you are not sure about the correct search key's you can use
@@ -1114,7 +1118,9 @@ class databrowser:
             ``%Y-%m-%dT%H:%M`` to ``%Y-%m-%dT%H:%M`` for time ranges and
             ``%Y-%m-%dT%H:%M``.
 
-            .. note:: You don't have to give the full string format to subset time
+            !!! note
+
+                You don't have to give the full string format to subset time
                     steps ``%Y``, ``%Y-%m`` etc are also valid.
 
         time_select: str, default: flexible
@@ -1157,79 +1163,79 @@ class databrowser:
             the whole dataset will be queried.
 
         Returns
-        ~~~~~~~
+        -------
         dict[str, list[str]]:
             Dictionary with a list search facet values for each search facet key
 
 
         Examples
-        ~~~~~~~~
+        --------
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            all_facets = databrowser.metadata_search(project='obs*')
-            print(all_facets)
+        ```python
+        from freva_client import databrowser
+        all_facets = databrowser.metadata_search(project='obs*')
+        print(all_facets)
+        ```
 
         You can also search for all metadata matching a search string:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            spec_facets = databrowser.metadata_search("obs*")
-            print(spec_facets)
+        ```python
+        from freva_client import databrowser
+        spec_facets = databrowser.metadata_search("obs*")
+        print(spec_facets)
+        ```
 
         Get all models that have a given time step:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            model = databrowser.metadata_search(
-                project="obs*",
-                time="2016-09-02T22:10"
-            )
-            print(model)
+        ```python
+        from freva_client import databrowser
+        model = databrowser.metadata_search(
+            project="obs*",
+            time="2016-09-02T22:10"
+        )
+        print(model)
+        ```
 
         Reverse search: retrieving meta data from a known file
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            res = databrowser.metadata_search(file="/arch/*CPC/*")
-            print(res)
+        ```python
+        from freva_client import databrowser
+        res = databrowser.metadata_search(file="/arch/*CPC/*")
+        print(res)
+        ```
 
         Return only specific facets: for example project and realm:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            selected = databrowser.metadata_search(
-                "era5*",
-            )[['project', 'realm']]
-            print(selected)
+        ```python
+        from freva_client import databrowser
+        selected = databrowser.metadata_search(
+            "era5*",
+        )[['project', 'realm']]
+        print(selected)
+        ```
 
         Sometimes you don't exactly know the exact names of the search keys and
         want retrieve all file objects that match a certain category. For
         example for getting all ocean reanalysis datasets you can apply the
         'reana*' search key as a positional argument:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            print(databrowser.metadata_search("reana*", realm="ocean", flavour="cmip6"))
+        ```python
+        from freva_client import databrowser
+        print(databrowser.metadata_search("reana*", realm="ocean", flavour="cmip6"))
+        ```
 
         In datasets with multiple versions only the `latest` version (i.e.
         `highest` version number) is returned by default. Querying a specific
         version from a multi versioned datasets requires the ``multiversion``
         flag in combination with the ``version`` special attribute:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            res = databrowser.metadata_search(dataset="cmip6-fs",
-                model="access-cm2", version="v20191108", extended_search=True,
-                multiversion=True)
-            print(res)
+        ```python
+        from freva_client import databrowser
+        res = databrowser.metadata_search(dataset="cmip6-fs",
+            model="access-cm2", version="v20191108", extended_search=True,
+            multiversion=True)
+        print(res)
+        ```
 
         If no particular ``version`` is requested, information of all versions
         will be returned.
@@ -1274,7 +1280,7 @@ class databrowser:
         over what is available.
 
         Parameters
-        ~~~~~~~~~~
+        ----------
 
         host: str, default None
             Override the host name of the databrowser server. This is usually
@@ -1283,16 +1289,16 @@ class databrowser:
             name will be taken from the freva config file.
 
         Returns
-        ~~~~~~~
+        -------
         str: A string representation over what is available.
 
         Examples
-        ~~~~~~~~
+        --------
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            print(databrowser.overview())
+        ```python
+        from freva_client import databrowser
+        print(databrowser.overview())
+        ```
         """
         overview = Config(host).overview.copy()
         overview["Available search flavours"] = overview.pop("flavours")
@@ -1305,13 +1311,13 @@ class databrowser:
         """Get the url of the databrowser API.
 
         Examples
-        ~~~~~~~~
+        --------
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            db = databrowser()
-            print(db.url)
+        ```python
+        from freva_client import databrowser
+        db = databrowser()
+        print(db.url)
+        ```
 
         """
         return self._cfg.databrowser_url
@@ -1353,7 +1359,7 @@ class databrowser:
         system.
 
         Parameters
-        ~~~~~~~~~~
+        ----------
         action : Literal["add", "delete"]
             The action to perform: "add" to add new data, or "delete"
             to remove existing data.
@@ -1374,7 +1380,7 @@ class databrowser:
             be established.
 
         Raises
-        ~~~~~~
+        ------
         ValueError
             If the operation fails or required parameters are missing
             for the specified action.
@@ -1382,39 +1388,39 @@ class databrowser:
             If no user data is provided for the "add" action.
 
         Examples
-        ~~~~~~~~
+        --------
 
         Adding user data:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            import xarray as xr
-            filenames = (
-                "../freva-rest/src/freva_rest/databrowser_api/mock/data/model/regional/cordex/output/EUR-11/"
-                "GERICS/NCC-NorESM1-M/rcp85/r1i1p1/GERICS-REMO2015/v1/3hr/pr/v20181212/*.nc"
-            )
-            filename1 = (
-                "../freva-rest/src/freva_rest/databrowser_api/mock/data/model/regional/cordex/output/EUR-11/"
-                "CLMcom/MPI-M-MPI-ESM-LR/historical/r0i0p0/CLMcom-CCLM4-8-17/v1/fx/orog/v20140515/"
-                "orog_EUR-11_MPI-M-MPI-ESM-LR_historical_r1i1p1_CLMcom-CCLM4-8-17_v1_fx.nc"
-            )
-            xarray_data = xr.open_dataset(filename1)
-            databrowser.userdata(
-                action="add",
-                userdata_items=[xarray_data, filenames],
-                metadata={"project": "cmip5", "experiment": "myFavExp"}
-            )
+        ```python
+        from freva_client import databrowser
+        import xarray as xr
+        filenames = (
+            "../freva-rest/src/freva_rest/databrowser_api/mock/data/model/regional/cordex/output/EUR-11/"
+            "GERICS/NCC-NorESM1-M/rcp85/r1i1p1/GERICS-REMO2015/v1/3hr/pr/v20181212/*.nc"
+        )
+        filename1 = (
+            "../freva-rest/src/freva_rest/databrowser_api/mock/data/model/regional/cordex/output/EUR-11/"
+            "CLMcom/MPI-M-MPI-ESM-LR/historical/r0i0p0/CLMcom-CCLM4-8-17/v1/fx/orog/v20140515/"
+            "orog_EUR-11_MPI-M-MPI-ESM-LR_historical_r1i1p1_CLMcom-CCLM4-8-17_v1_fx.nc"
+        )
+        xarray_data = xr.open_dataset(filename1)
+        databrowser.userdata(
+            action="add",
+            userdata_items=[xarray_data, filenames],
+            metadata={"project": "cmip5", "experiment": "myFavExp"}
+        )
+        ```
 
         Deleting user data:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            databrowser.userdata(
-                action="delete",
-                metadata={"project": "cmip5", "experiment": "myFavExp"}
-            )
+        ```python
+        from freva_client import databrowser
+        databrowser.userdata(
+            action="delete",
+            metadata={"project": "cmip5", "experiment": "myFavExp"}
+        )
+        ```
         """
         this = cls(
             host=host,
@@ -1472,7 +1478,7 @@ class databrowser:
         (DRS) standards.
 
         Parameters
-        ~~~~~~~~~~
+        ----------
         action : Literal["add", "delete", "list"]
             The action to perform: "add" to create a new flavour, "delete"
             to remove an existing flavour, or "list" to retrieve all available
@@ -1496,59 +1502,59 @@ class databrowser:
             be established.
 
         Returns
-        ~~~~~~~
+        -------
         Union[None, List[Dict[str, Any]]]
             For "list" action, returns a list of dictionaries containing flavour
             information. For "add" and "delete" actions, returns None.
 
         Raises
-        ~~~~~~
+        ------
         ValueError
             If the operation fails, required parameters are missing, or the
             flavour name conflicts with built-in flavours.
 
         Examples
-        ~~~~~~~~
+        --------
 
         Adding a custom flavour:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            databrowser.flavour(
-                action="add",
-                name="klimakataster",
-                mapping={"project": "Projekt", "model": "Model"},
-                is_global=False
-            )
+        ```python
+        from freva_client import databrowser
+        databrowser.flavour(
+            action="add",
+            name="klimakataster",
+            mapping={"project": "Projekt", "model": "Model"},
+            is_global=False
+        )
+        ```
 
         Updating a custom flavour:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            databrowser.flavour(
-                action="update",
-                name="klimakataster",
-                mapping={"experiment": "Experiment"},
-                new_name="klimakataster_v2",
-                is_global=False
-            )
+        ```python
+        from freva_client import databrowser
+        databrowser.flavour(
+            action="update",
+            name="klimakataster",
+            mapping={"experiment": "Experiment"},
+            new_name="klimakataster_v2",
+            is_global=False
+        )
+        ```
 
         Listing all custom flavours:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            flavours = databrowser.flavour(action="list")
-            print(flavours)
+        ```python
+        from freva_client import databrowser
+        flavours = databrowser.flavour(action="list")
+        print(flavours)
+        ```
 
         Deleting a custom flavour:
 
-        .. code-block:: python
-
-            from freva_client import databrowser
-            databrowser.flavour(action="delete", name="klimakataster")
+        ```python
+        from freva_client import databrowser
+        databrowser.flavour(action="delete", name="klimakataster")
+        ```
         """
         this = cls(
             host=host,

@@ -5,6 +5,7 @@
 #   http://rest.localhost:7777       freva-rest
 #   http://keycloak.localhost:7777   Keycloak (realm freva)
 #   http://jobgate.localhost:7777    jobgate, submitting to a one-node Slurm
+#   http://docs.localhost:7777       the docs (Zensical, live reload)
 #
 # Browsers and curl send *.localhost to 127.0.0.1 by themselves; inside the
 # containers the keycloak service's extra_hosts do. So every address is the
@@ -12,7 +13,7 @@
 # issuer of Keycloak's tokens (it follows the address it is asked at).
 #
 # Every service shares Keycloak's network namespace and listens on its own
-# port on 127.0.0.1: Keycloak 8080, freva-rest 7776, jobgate 7790.
+# port on 127.0.0.1: Keycloak 8080, freva-rest 7776, jobgate 7790, docs 7795.
 {
 	admin off
 	auto_https off
@@ -30,4 +31,8 @@ http://keycloak.localhost:{$DEV_PORT} {
 
 http://jobgate.localhost:{$DEV_PORT} {
 	reverse_proxy 127.0.0.1:7790
+}
+
+http://docs.localhost:{$DEV_PORT} {
+	reverse_proxy 127.0.0.1:7795
 }

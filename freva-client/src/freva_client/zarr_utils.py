@@ -41,7 +41,7 @@ def convert(
     ``dim`` and ``group_by`` parameters to fine the the aggregation.
 
     Parameters
-    ~~~~~~~~~~
+    ----------
 
     paths: str
         Collection of paths that are converted to zarr.
@@ -115,7 +115,7 @@ def convert(
     zarr_options: dict, default: None
             Set additional options for creating the dynamic zarr streams.
             You can set the following options
-            (see also :class:`freva_client.utils.types.ZarrOptions`):
+            (see also [`ZarrOptions`][freva_client.utils.types.ZarrOptions]):
 
             **Public urls:** If you wish to create public instead of a
             private url that expires in one hour you can set:
@@ -148,35 +148,35 @@ def convert(
             See the *Dimension reduction* section below.
 
     Example
-    ~~~~~~~
+    -------
 
-    .. code-block:: python
+    ```python
+    from freva_client import authenticate
+    from freva_client.zarr_utils import convert
+    storage_options = authenticate()["headers"]
 
-        from freva_client import authenticate
-        from freva_client.zarr_utils import convert
-        storage_options = authenticate()["headers"]
-
-        urls = convert("/mnt/data/test1.nc", "/mnt/data/test2.nc")
-        dset = xr.open_zarr(
-            url,
-            storage_options=storage_options
-        )
+    urls = convert("/mnt/data/test1.nc", "/mnt/data/test2.nc")
+    dset = xr.open_zarr(
+        url,
+        storage_options=storage_options
+    )
+    ```
 
     **Public access:**
 
     You can also create zarr stores that are public. For example creating a
     `temporary` public store that is valid for one day.
 
-    .. code-block:: python
+    ```python
+    from freva_client.zarr_utils import convert
 
-        from freva_client.zarr_utils import convert
-
-        urls = convert(
-            "/mnt/data/test1.nc",
-            "/mnt/data/test2.nc",
-            zarr_options={"public": True, "ttl_seconds": 86400}
-        )
-        dset = xr.open_zarr(urls[0])
+    urls = convert(
+        "/mnt/data/test1.nc",
+        "/mnt/data/test2.nc",
+        zarr_options={"public": True, "ttl_seconds": 86400}
+    )
+    dset = xr.open_zarr(urls[0])
+    ```
 
     **Chunk sizes:**
 
@@ -196,19 +196,19 @@ def convert(
     For example you can request an access pattern optimize for time series
     analysis using the fowlloing ``zarr_options``
 
-    .. code-block:: python
-
-        from freva_client.zarr_utils import convert
-        urls = convert(
-            "/mnt/data/test1.nc",
-            "/mnt/data/test2.nc",
-            zarr_options={"public": True,
-                          "ttl_seconds": 86400,
-                          "chunk_size": 2,
-                          "access_pattern": "time_series"
-                          }
-        )
-        dset = xr.open_zarr(urls[0])
+    ```python
+    from freva_client.zarr_utils import convert
+    urls = convert(
+        "/mnt/data/test1.nc",
+        "/mnt/data/test2.nc",
+        zarr_options={"public": True,
+                      "ttl_seconds": 86400,
+                      "chunk_size": 2,
+                      "access_pattern": "time_series"
+                      }
+    )
+    dset = xr.open_zarr(urls[0])
+    ```
 
 
     For a ``map`` access pattern that optimises the chunk size for map based
@@ -217,19 +217,19 @@ def convert(
     For example instead of reading one time step after another read 100 time steps
     at once.
 
-     .. code-block:: python
-
-        from freva_client.zarr_utils import convert
-        urls = convert(
-            "/mnt/data/test1.nc",
-            "/mnt/data/test2.nc",
-            zarr_options={"public": True,
-                          "ttl_seconds": 86400,
-                          "chunk_size": 2,
-                          "map_primary_chunksize": 100
-                          }
-        )
-        dset = xr.open_zarr(urls[0])
+     ```python
+     from freva_client.zarr_utils import convert
+     urls = convert(
+         "/mnt/data/test1.nc",
+         "/mnt/data/test2.nc",
+         zarr_options={"public": True,
+                       "ttl_seconds": 86400,
+                       "chunk_size": 2,
+                       "map_primary_chunksize": 100
+                       }
+     )
+     dset = xr.open_zarr(urls[0])
+     ```
 
     **Dimension reduction:**
 
@@ -240,17 +240,17 @@ def convert(
     ``time_freq`` selects the target frequency, ``time_method`` how each
     group is reduced (``mean`` by default):
 
-    .. code-block:: python
-
-        from freva_client.zarr_utils import convert
-        urls = convert(
-            "/mnt/data/daily1.nc",
-            "/mnt/data/daily2.nc",
-            aggregate="concat",
-            dim="time",
-            zarr_options={"time_freq": "monthly"},
-        )
-        dset = xr.open_zarr(urls[0])
+    ```python
+    from freva_client.zarr_utils import convert
+    urls = convert(
+        "/mnt/data/daily1.nc",
+        "/mnt/data/daily2.nc",
+        aggregate="concat",
+        dim="time",
+        zarr_options={"time_freq": "monthly"},
+    )
+    dset = xr.open_zarr(urls[0])
+    ```
 
     Note that ``time_freq`` is ambiguous in everyday speech, so the two
     readings are separate options. By default you get a `resampling`: one
@@ -258,21 +258,21 @@ def convert(
     other reading: one value per period of the year, averaged over the whole
     record.
 
-    .. code-block:: python
+    ```python
+    # ten years of daily data -> 120 monthly steps
+    zarr_options={"time_freq": "monthly"}
 
-        # ten years of daily data -> 120 monthly steps
-        zarr_options={"time_freq": "monthly"}
-
-        # ten years of daily data -> 12 climatological months
-        zarr_options={"time_freq": "monthly", "climatology": True}
+    # ten years of daily data -> 12 climatological months
+    zarr_options={"time_freq": "monthly", "climatology": True}
+    ```
 
     Guard against groups with too much missing data using ``min_coverage``.
     A monthly mean computed from two valid days is usually worse than no
     value at all:
 
-    .. code-block:: python
-
-        zarr_options={"time_freq": "monthly", "min_coverage": 0.8}
+    ```python
+    zarr_options={"time_freq": "monthly", "min_coverage": 0.8}
+    ```
 
     **Note:** reduced stores are always CF-decoded and floating point, while
     unreduced stores are served raw. This is deliberate: reducing packed
@@ -284,35 +284,35 @@ def convert(
 
     You can also be more specific on the aggregation operation
 
-    .. code-block:: python
-
-        from freva_client import authenticate
-        storage_options = authenticate()["headers"]
-        url = convert(
-            "/mnt/data/test1.nc", "/mnt/data/test2.nc",
-            aggregate="concat",
-            join="inner",
-            dim="ensemble",
-        )
-        dset = xr.open_zarr(
-            url,
-            storage_options=storage_options
-        )
+    ```python
+    from freva_client import authenticate
+    storage_options = authenticate()["headers"]
+    url = convert(
+        "/mnt/data/test1.nc", "/mnt/data/test2.nc",
+        aggregate="concat",
+        join="inner",
+        dim="ensemble",
+    )
+    dset = xr.open_zarr(
+        url,
+        storage_options=storage_options
+    )
+    ```
 
     The ``zarr_options`` dictionary can be used to request public zarr stores:
 
-    .. code-block:: python
-
-        from freva_client import authenticate
-        _ = authenticate()
-        url = convert(
-            "/mnt/data/test1.nc", "/mnt/data/test2.nc",
-            aggregate="concat",
-            join="inner",
-            dim="ensemble",
-            zarr_options={"public": True, ttl_seconds: 86400}
-        )
-        dset = xr.open_zarr(url)
+    ```python
+    from freva_client import authenticate
+    _ = authenticate()
+    url = convert(
+        "/mnt/data/test1.nc", "/mnt/data/test2.nc",
+        aggregate="concat",
+        join="inner",
+        dim="ensemble",
+        zarr_options={"public": True, ttl_seconds: 86400}
+    )
+    dset = xr.open_zarr(url)
+    ```
 
 
 
@@ -357,7 +357,7 @@ def status(
 
 
     Parameters
-    ~~~~~~~~~~
+    ----------
 
     url: str
         The url of the zarr store that is should be checked.
@@ -372,7 +372,7 @@ def status(
 
 
     Returns
-    ~~~~~~~
+    -------
 
     Status: Dict(status=0, reason="")
 

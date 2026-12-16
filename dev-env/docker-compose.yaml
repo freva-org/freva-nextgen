@@ -91,6 +91,7 @@ services:
       - "rest.localhost:127.0.0.1"
       - "keycloak.localhost:127.0.0.1"
       - "jobgate.localhost:127.0.0.1"
+      - "docs.localhost:127.0.0.1"
     command: |
          start-dev
          --hostname-strict=false
@@ -176,6 +177,16 @@ services:
   loader:
     <<: *dev-image
     command: ["just", "loader"]
+    volumes: *dev-volumes
+
+  # The docs, rebuilt on edits; reached at docs.localhost:7777.
+  docs:
+    <<: *dev-image
+    profiles: [dev]
+    command: ["just", "docs-serve"]
+    environment:
+      DOCS_PORT: "7795"
+      DOCS_ORIGIN: http://docs.localhost:${FREVA_DEV_PORT:-7777}
     volumes: *dev-volumes
 
   # Tests and one-off commands: just test, just shell

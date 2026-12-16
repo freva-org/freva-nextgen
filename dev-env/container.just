@@ -107,6 +107,8 @@ coverage:
 
 src := "freva-rest/src freva-client/src freva-data-portal-worker/src"
 spell_ignore := "-L zar -L Callendar -L Reay -L Wirth -L Yau"
+# Written by dev-env/docs.py, not by us
+spell_skip := "--skip=docs/reference,docs/snippets,docs/assets"
 
 # Check style, import order, formatting and spelling: just lint [files]
 [group('quality')]
@@ -132,34 +134,24 @@ fmt *files:
 spell *files:
     #!/usr/bin/env bash
     set -euo pipefail
-    files=("$@"); [ ${#files[@]} -gt 0 ] || files=(docs/source)
-    python -m codespell_lib --quiet-level=2 {{ spell_ignore }} "${files[@]}"
+    files=("$@"); [ ${#files[@]} -gt 0 ] || files=(docs)
+    python -m codespell_lib --quiet-level=2 {{ spell_ignore }} {{ spell_skip }} "${files[@]}"
 
 # Static type checking
 [group('quality')]
 types:
     python -m mypy --install-types --non-interactive
 
-# Build the docs into docs/build/html. Their examples run against a live
-# freva-rest on :7777: the one from `just dev` if it is up, otherwise one
-# started for the build.
+# Build the docs into site/ (Zensical). The generated pages (CLI help, the
+# API reference) come from dev-env/docs.py; no services needed.
 [group('quality')]
 docs: spell
-    #!/usr/bin/env bash
-    set -euo pipefail
-    export FREVA_CONFIG=dev-env/freva.toml FREVA_NO_RICH_PANELS=1
-    ping() {
-      python -c "import urllib.request as u; u.urlopen('http://localhost:7777/api/freva-nextgen/ping', timeout=1)" 2>/dev/null
-    }
-    if ! ping; then
-      just --justfile {{ justfile() }} --working-directory "$PWD" wait-oidc
-      python -m freva_rest.cli --port 7777 --dev > /tmp/docs-server.log 2>&1 &
-      server=$!
-      trap 'kill $server 2>/dev/null || true' EXIT
-      for _ in $(seq 1 120); do
-        ping && break
-        sleep 0.5
-      done
-    fi
-    make -C docs clean
-    make -C docs html
+    python dev-env/docs.py
+    zensical build --clean
+
+# Serve the docs with live reload on 127.0.0.1:${DOCS_PORT:-8000}
+[group('services')]
+docs-serve:
+    python dev-env/docs.py
+    exec zensical serve -a "127.0.0.1:${DOCS_PORT:-8000}" \
+      --external-origin "${DOCS_ORIGIN:-http://127.0.0.1:${DOCS_PORT:-8000}}"

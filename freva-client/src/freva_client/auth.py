@@ -46,7 +46,7 @@ def authenticate(
         the server has no device flow.  ``device`` and ``code`` force one.
     api_token: bool, default: True
         Use an API token instead of a login if there is one: ``FREVA_TOKEN``
-        or the one stored for the server (see :mod:`freva_client.api_tokens`).
+        or the one stored for the server (see `freva_client.api_tokens`).
         Not with ``token_file``, ``force``, ``scopes`` or a ``flow``.
 
     Returns
@@ -57,25 +57,25 @@ def authenticate(
     --------
     Interactive authentication:
 
-    .. code-block:: python
-
-        from freva_client import authenticate
-        token = authenticate(timeout=120)
-        print(token)
+    ```python
+    from freva_client import authenticate
+    token = authenticate(timeout=120)
+    print(token)
+    ```
 
     Only some scopes, with the browser based code flow:
 
-    .. code-block:: python
-
-        from freva_client import authenticate
-        token = authenticate(scopes="openid email", flow="code")
+    ```python
+    from freva_client import authenticate
+    token = authenticate(scopes="openid email", flow="code")
+    ```
 
     Batch mode authentication with a refresh token:
 
-    .. code-block:: python
-
-        from freva_client import authenticate
-        token = authenticate(token_file="~/.freva-login-token.json")
+    ```python
+    from freva_client import authenticate
+    token = authenticate(token_file="~/.freva-login-token.json")
+    ```
     """
     from py_oidc_auth_client import CodeFlow, DeviceFlow
     from py_oidc_auth_client import authenticate as _authenticate

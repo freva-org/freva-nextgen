@@ -13,18 +13,19 @@ class ZarrOptions:
     """Options controlling how the service builds a Zarr store.
 
     Every entry point that produces a Zarr URL accepts these as a plain
-    dict via ``zarr_options``: :func:`freva_client.zarr_utils.convert`,
-    :meth:`freva_client.databrowser.aggregate`, and
-    :class:`freva_client.databrowser` with ``stream_zarr=True``. Only the
-    keys you set need to be given; unknown keys are ignored.
+    dict via ``zarr_options``:
+    [`zarr_utils.convert`][freva_client.zarr_utils.convert],
+    `freva_client.databrowser.aggregate`, and
+    [`databrowser`][freva_client.databrowser] with ``stream_zarr=True``.
+    Only the keys you set need to be given; unknown keys are ignored.
 
-    .. code-block:: python
+    ```python
+    from freva_client import databrowser
+    from freva_client.zarr_utils import convert
 
-        from freva_client import databrowser
-        from freva_client.zarr_utils import convert
-
-        urls = convert("/work/data/tas_day.nc",
-                       zarr_options={"time_freq": "monthly"})
+    urls = convert("/work/data/tas_day.nc",
+                   zarr_options={"time_freq": "monthly"})
+    ```
 
     The options fall into four groups.
 
@@ -89,47 +90,47 @@ class ZarrOptions:
     --------
     Serve monthly means of a daily dataset:
 
-    .. code-block:: python
-
-        convert("/work/data/tas_day.nc",
-                zarr_options={"time_freq": "monthly"})
+    ```python
+    convert("/work/data/tas_day.nc",
+            zarr_options={"time_freq": "monthly"})
+    ```
 
     ``time_freq`` on its own **resamples**: one value per calendar period
     in the record. Set ``climatology`` for the other reading of "monthly
     mean", one value per period of the year across the whole record. Ten
     years of daily data gives:
 
-    .. code-block:: python
+    ```python
+    # 120 steps, one per month of the record
+    {"time_freq": "monthly"}
 
-        # 120 steps, one per month of the record
-        {"time_freq": "monthly"}
-
-        # 12 steps, one per month of the year
-        {"time_freq": "monthly", "climatology": True}
+    # 12 steps, one per month of the year
+    {"time_freq": "monthly", "climatology": True}
+    ```
 
     Guard against groups built from too little data. A monthly mean
     computed from two valid days is usually worse than no value at all:
 
-    .. code-block:: python
-
-        {"time_freq": "monthly", "min_coverage": 0.8}
+    ```python
+    {"time_freq": "monthly", "min_coverage": 0.8}
+    ```
 
     Reduce with something other than a mean, and keep full precision:
 
-    .. code-block:: python
-
-        {"time_freq": "yearly", "time_method": "max", "dtype": "float64"}
+    ```python
+    {"time_freq": "yearly", "time_method": "max", "dtype": "float64"}
+    ```
 
     Combine reduction with chunking suited to point extraction:
 
-    .. code-block:: python
-
-        db = databrowser(dataset="cmip6-fs")
-        url = db.aggregate("concat", dim="time", zarr_options={
-            "time_freq": "monthly",
-            "access_pattern": "time_series",
-            "ttl_seconds": 3600,
-        })
+    ```python
+    db = databrowser(dataset="cmip6-fs")
+    url = db.aggregate("concat", dim="time", zarr_options={
+        "time_freq": "monthly",
+        "access_pattern": "time_series",
+        "ttl_seconds": 3600,
+    })
+    ```
 
     Notes
     -----

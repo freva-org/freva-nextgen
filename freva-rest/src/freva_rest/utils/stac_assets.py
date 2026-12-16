@@ -166,7 +166,7 @@ PROTOCOL_PACKAGES = {
 
 
 # Descriptions
-_DOCS = "https://freva-org.github.io/freva-nextgen/"
+_DOCS = "https://freva-nextgen.readthedocs.io"
 
 
 def streamed_access_desc(ctx: AssetContext, item_id: str) -> str:

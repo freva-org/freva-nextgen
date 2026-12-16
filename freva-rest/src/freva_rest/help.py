@@ -26,13 +26,14 @@ import shutil
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 __all__ = [
     "ASSETS",
     "HELP_PATH",
     "OPENAPI_PATH",
     "SCALAR_VERSION",
+    "SCALAR_CONFIG",
     "STATIC_PATH",
     "Asset",
     "api_reference_page",
@@ -42,6 +43,17 @@ __all__ = [
 
 SCALAR_VERSION = "1.88.2"
 """The vendored version of ``@scalar/api-reference``."""
+
+SCALAR_CONFIG: Dict[str, Any] = {
+    "defaultHttpClient": {"targetKey": "shell", "clientKey": "curl"},
+    # Nothing from Scalar's own services: no toolbar (SDKs, deploying),
+    # no AI agent, no telemetry, no fonts from their CDN.
+    "showDeveloperTools": "never",
+    "agent": {"disabled": True},
+    "telemetry": False,
+    "withDefaultFonts": False,
+}
+"""Scalar's settings, for freva-rest's page and the docs' page alike."""
 
 HELP_PATH = "/api/freva-nextgen/help"
 OPENAPI_PATH = f"{HELP_PATH}/openapi.json"
@@ -93,9 +105,8 @@ def api_reference_page(
     config = json.dumps(
         {
             "url": openapi_url,
-            "defaultHttpClient": {"targetKey": "shell", "clientKey": "curl"},
-            "hideClientButton": False,
             "favicon": asset_url("logo.png", static_url),
+            **SCALAR_CONFIG,
         }
     )
     return f"""<!DOCTYPE html>
@@ -114,6 +125,11 @@ def api_reference_page(
   </body>
 </html>
 """
+
+
+def reference_page() -> str:
+    """The docs' API reference page: next to openapi.json and the assets."""
+    return api_reference_page(openapi_url="openapi.json", static_url=".")
 
 
 def export_static(target: Path) -> List[Path]:
@@ -148,6 +164,12 @@ def main(argv: Optional[List[str]] = None) -> None:
         "static", help="Copy the static files, e.g. to a CDN (API_STATIC_URL)."
     )
     static.add_argument("target", type=Path, help="The directory to copy to.")
+    reference = sub.add_parser(
+        "reference",
+        help="Write a standalone API reference: the page, the schema and "
+        "the static files (for the docs).",
+    )
+    reference.add_argument("target", type=Path, help="The directory to write.")
     args = parser.parse_args(argv)
     if args.command == "openapi":
         from .rest import app
@@ -158,6 +180,16 @@ def main(argv: Optional[List[str]] = None) -> None:
             encoding="utf-8",
         )
         print(f"Wrote {args.output}")
-    else:
+    elif args.command == "static":
         for path in export_static(args.target):
             print(f"Wrote {path}")
+    else:
+        main(["openapi", str(args.target / "openapi.json")])
+        main(["static", str(args.target)])
+        page = args.target / "index.html"
+        page.write_text(reference_page(), encoding="utf-8")
+        print(f"Wrote {page}")
+
+
+if __name__ == "__main__":  # pragma: no cover
+    main()

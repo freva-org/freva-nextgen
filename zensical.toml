@@ -1,0 +1,104 @@
+# Docs of freva-nextgen: `just docs` builds them into site/, `just docs-serve`
+# serves them live. Read the Docs builds them too (.readthedocs.yaml).
+# https://zensical.org/docs/setup/basics/
+#
+# Generated before every build (dev-env/docs.py, not in git): the CLI help
+# in docs/snippets/, the OpenAPI schema and the API reference's files in
+# docs/reference/, the settings reference and llms.txt.
+
+[project]
+# Pulled into pages by the snippets extension, not pages of their own
+exclude_docs = "snippets/"
+site_name = "Freva"
+site_description = "The free evaluation system: search, stream and analyse climate data"
+site_url = "https://freva-nextgen.readthedocs.io/en/latest/"
+repo_url = "https://github.com/freva-org/freva-nextgen"
+repo_name = "freva-org/freva-nextgen"
+docs_dir = "docs"
+site_dir = "site"
+nav = [
+  { "Home" = "index.md" },
+  { "Search for data" = [
+    "databrowser/index.md",
+    { "Python library" = "databrowser/python.md" },
+    { "Command line" = "databrowser/cli.md" },
+  ] },
+  { "Remote data access" = [
+    "zarr-utils/index.md",
+    { "Python library" = "zarr-utils/python.md" },
+    { "Command line" = "zarr-utils/cli.md" },
+  ] },
+  { "Authentication" = [
+    "auth/index.md",
+    { "Python library and command line" = "auth/client.md" },
+  ] },
+  { "REST API" = [
+    "rest-api/index.md",
+    { "Authentication" = "rest-api/auth.md" },
+    { "A web app with login" = "rest-api/auth-example.md" },
+    { "Databrowser" = "rest-api/databrowser.md" },
+    { "User data and flavours" = "rest-api/userdata.md" },
+    { "Zarr streams" = "rest-api/zarr.md" },
+    { "STAC API" = "rest-api/stac.md" },
+    { "API reference" = "reference/index.html" },
+  ] },
+  { "What's new" = "whatsnew.md" },
+  { "Code of conduct" = "code-of-conduct.md" },
+]
+
+[project.theme]
+# Adds <link rel="alternate"> to llms.txt and llms-full.txt in every page.
+custom_dir = "docs-overrides"
+logo = "assets/logo.png"
+favicon = "assets/logo.png"
+features = [
+  "content.code.copy",
+  "content.tabs.link",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.highlight.anchor_linenums = true
+pymdownx.inlinehilite = {}
+pymdownx.superfences = {}
+pymdownx.details = {}
+pymdownx.tabbed.alternate_style = true
+# Include files from the repository, so the docs show them as they are:
+# --8<-- "docs/rest-api/dash_auth_example.py"
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true
+
+# Python API pages from the docstrings (numpy style).
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["freva-client/src", "freva-rest/src"]
+inventories = [
+  "https://docs.python.org/3/objects.inv",
+  "https://docs.xarray.dev/en/stable/objects.inv",
+]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_style = "numpy"
+show_source = false
+show_root_heading = true
+members_order = "source"
+merge_init_into_class = true

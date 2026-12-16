@@ -1,21 +1,17 @@
-Databrowser python module
-=========================
-.. _python-databrowser:
+# Databrowser python module
 
-.. toctree::
-   :maxdepth: 3
+<a id="python-databrowser"></a>
 
 The following section gives an overview over the usage of the databrowser
-client python module. Please see the :ref:`install+configure` section on how
+client python module. Please see the [Installation and configuration](../index.md#install-configure) section on how
 to install and configure the library.
 
-TLDR: Too long didn't read
---------------------------
+## TLDR: Too long didn't read
 To query data databrowser and search for data you have three different options.
 You can the to following methods
 
-- :py:class:`freva_client.databrowser`: The main class for searching data is the
-  :py:class:`freva_client.databrowser` class. After creating an instance of the
+- [`freva_client.databrowser`][freva_client.databrowser]: The main class for searching data is the
+  [`freva_client.databrowser`][freva_client.databrowser] class. After creating an instance of the
   databrowser class with your specific search constraints you can get retrieve
   all *files* or *uris* that match your search constraints. You can also
   retrieve a count of the objects matching the search, as well as
@@ -24,18 +20,16 @@ You can the to following methods
   can be useful to get information on the storage system where the *files*
   or object stores are located.
 
-- :py:meth:`freva_client.databrowser.metadata_search`: This class method lists
+- `freva_client.databrowser.metadata_search`: This class method lists
   all search categories (facets) and their values.
 
-- :py:meth:`freva_client.databrowser.count_values`: You can count the
+- `freva_client.databrowser.count_values`: You can count the
   occurrences of search results with this method.
 
-- :py:meth:`freva_client.databrowser.userdata`: This class method lets you
+- `freva_client.databrowser.userdata`: This class method lets you
   *add* or *delete* your own metadata.
 
-Library Reference
------------------
+## Library Reference
 Below you can find a more detailed documentation.
 
-.. automodule:: freva_client
-   :members: databrowser
+::: freva_client.databrowser
