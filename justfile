@@ -1,8 +1,9 @@
 # freva-nextgen development.
 #
 #   just setup               certs, the dev image and the git hooks
-#   just dev                 the services plus freva-rest on :7777 and the
-#                            data-loader, reloading on edits (Ctrl-C stops them)
+#   just dev                 the services plus freva-rest and the data-loader,
+#                            reloading on edits, and jobgate on a one-node
+#                            Slurm, all behind :7777 (Ctrl-C stops them)
 #   just test [suite] [args] a test suite in a container on Python $PY
 #   just check               lint, types, docs and all tests
 #
@@ -16,6 +17,7 @@
 # or to dev-env/Containerfile gets a fresh image on the next run.
 #
 #   PY=3.14 just test client        another Python version
+#   FREVA_DEV_PORT=8777 just dev    another port for the front door
 #   FREVA_DATA_DIR=/data just dev   which host files rest and the loader see
 #   just test rest -k flavour       pytest arguments after the suite
 #   COMPOSE=podman-compose just dev podman instead of docker
@@ -49,8 +51,12 @@ user_flag := if as_user == "1" { " --user " + `id -u` + ":" + `id -g` } else { "
 export HOST_UID := if compose =~ "podman" { "" } else { `id -u` }
 export HOST_GID := if compose =~ "podman" { "" } else { `id -g` }
 export FREVA_DATA_DIR := env("FREVA_DATA_DIR", env("HOME", "/tmp"))
-# freva-rest of `just dev` on localhost:7777 (compose alone leaves it random)
-export FREVA_REST_PORT := env("FREVA_REST_PORT", "7777")
+# The front door of `just dev` (compose alone leaves it random): Caddy,
+# routing by host name to freva-rest (localhost, rest.localhost), Keycloak
+# (keycloak.localhost) and jobgate (jobgate.localhost); see dev-env/caddy.
+export FREVA_DEV_PORT := env("FREVA_DEV_PORT", "7777")
+# Where jobgate's jobs write their output, on the host
+export FREVA_JOBGATE_OUTPUT := env("FREVA_JOBGATE_OUTPUT", "/tmp/freva-jobgate")
 run := dc + " run --rm" + user_flag
 
 # The tests get a stack of their own (compose project freva-nextgen-test),
