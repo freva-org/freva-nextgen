@@ -13,6 +13,7 @@ ENV    PYTHONUNBUFFERED=1 \
 RUN mkdir -p /docker-entrypoint-initdb.d
 WORKDIR /tmp/app
 COPY freva-rest /tmp/app/freva-rest
+COPY freva-tool /tmp/app/freva-tool
 COPY freva-data-portal-worker /tmp/app/freva-data-portal-worker
 COPY docker-scripts  /tmp/app/docker-scripts
 RUN  set -xe  && \
@@ -69,6 +70,8 @@ session required pam_sss.so\n\
         jq \
         jmespath \
         motor>=3.6 \
+        packaging \
+        pydantic \
         pyjwt \
         pymongo>=4.9 \
         python-dotenv \
@@ -97,7 +100,7 @@ RUN set -ex && \
     if [ "${CMD}" = "data-loader-worker" ];then\
         PKGNAME=freva-data-portal-worker; \
     else \
-        PKGNAME=freva-rest; \
+        PKGNAME="freva-tool ./freva-rest"; \
     fi &&\
     $MAMBA_ROOT_PREFIX/bin/python -m pip install --no-deps --no-color --root-user-action ignore --no-cache-dir ./$PKGNAME &&\
     $MAMBA_ROOT_PREFIX/bin/python -m pip cache purge -q --no-input

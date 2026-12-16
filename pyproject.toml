@@ -46,7 +46,12 @@ filterwarnings = ["ignore::UserWarning"]
 # The limit flake8 enforced (and black's default, which the code follows).
 line-length = 88
 target-version = "py312"
-src = ["freva-rest/src", "freva-client/src", "freva-data-portal-worker/src"]
+src = [
+    "freva-rest/src",
+    "freva-client/src",
+    "freva-tool/src",
+    "freva-data-portal-worker/src",
+]
 extend-exclude = ["dev-env/config", "docs/build", "jobgate"]
 
 [tool.ruff.lint]
@@ -63,6 +68,7 @@ ignore = [
 known-first-party = [
     "freva_rest",
     "freva_client",
+    "freva_tool",
     "freva_data_portal",
     "data_portal_worker",
     "databrowser_api",

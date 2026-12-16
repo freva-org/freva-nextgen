@@ -29,3 +29,11 @@ for chunk in tools.output(run["id"], follow=True):
         - cancel
         - register
         - hide
+
+## Installing tools (admins)
+
+::: freva_client.tool_install
+    options:
+      show_root_heading: false
+      members:
+        - install

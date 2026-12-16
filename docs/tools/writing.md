@@ -6,6 +6,17 @@ its name and version, how to start it, and its parameters: a
 `[tool.freva.tool]` in its `pyproject.toml` (the version then comes from
 `[project]`). freva-rest stores the manifest; it never imports the tool.
 
+Tools are shared through [freva-forge](https://github.com/freva-forge):
+one repository per tool, with its code, its manifest, and a
+[pixi](https://pixi.sh) environment. A tool's repository looks like this:
+
+```text
+freva-tool.toml   # the manifest
+pixi.toml         # the environment (and pixi.lock)
+src/              # the code
+tests/            # runs on small sample data
+```
+
 ```toml
 name = "animator"                    # lower case, digits, - and _
 version = "1.2.0"                    # PEP 440
@@ -16,9 +27,8 @@ authors = ["Jane Doe <jane@example.org>"]
 error_hint = "Shown when a run fails: where to ask for help."
 
 [run]
-command = ["python", "animate.py"]   # a list, no shell
-directory = "/work/freva/tools/animator"   # where the code is; it runs there
-environment = { prefix = "/work/freva/envs/animator" }   # its bin/ comes first on PATH
+command = ["python", "src/animate.py"]   # a list, no shell; runs in the tool's directory
+environment = { pixi = "default" }       # an environment of the tool's pixi.toml
 
 [run.resources]                      # defaults; a run may ask for others
 cpus = 4
@@ -39,6 +49,16 @@ type = "integer"
 default = 10
 help = "Frames per second."
 ```
+
+## Paths and the environment
+
+Paths in `[run]` are relative to the tool: `directory` (where the command
+runs; default: the tool's own directory) and the environment. A server
+installs the tool somewhere (`freva-client tool install`) and makes them
+absolute then. `environment = { pixi = "<name>" }` names an environment
+of the tool's `pixi.toml`; installing builds it from `pixi.lock`, and the
+command's program (`python`) is found in it. Without pixi, `prefix` points
+at a conda environment, absolute or relative to the tool.
 
 ## Parameters
 
@@ -106,7 +126,23 @@ fills in the variable and time). Without the file, every file in the
 output directory is a result. Images get a preview (scaled to 800 px if
 Pillow is installed in the job's environment).
 
-## Trying it
+## Checking and trying it
+
+`freva-tool` (`pip install freva-tool`, no server needed) checks a tool
+and runs it on your own computer as a server's job would. Searches don't
+run here: give their files with `--files`.
+
+```console
+freva-tool check                 # the manifest, and what it points at
+freva-tool try fps=24 --files input_files='sample-data/*.nc'
+freva-tool config                # a config file with the defaults and help
+```
+
+`try` writes the job input and the results to `./freva-runs/<run>/` and
+checks `freva-results.json`. With a pixi environment it runs through
+`pixi run`.
+
+On a server:
 
 ```console
 freva-client tool config animator -o animator.toml   # the defaults, with help

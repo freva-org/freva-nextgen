@@ -42,10 +42,26 @@ The compute nodes must reach freva-rest's public URL (`API_PROXY`): the
 job reports there. freva-client must be installed where `path` points,
 with what the tools need to read data for the databrowser (xarray).
 
-## Registering tools
+## Installing tools
 
-Admins register a tool from its manifest; the environment and directory
-it names must exist on the HPC system (they aren't checked):
+A tool from [freva-forge](https://github.com/freva-forge) (or any git
+repository, or a directory) is installed on the HPC file system and
+registered in one step, on a machine that sees that file system, with
+git and [pixi](https://pixi.sh):
+
+```console
+freva-client tool install freva-forge/animator@v1.2.0 --into /work/freva/tools
+freva-client tool install ./my-tool --into /work/freva/tools --replace
+```
+
+It puts the tool at `<into>/<name>/<version>`, builds its pixi
+environment there (`pixi install --frozen`), records the environment's
+activation (e.g. `PROJ_DATA`) so the compute nodes need no pixi, and
+registers the manifest with its paths made absolute.
+
+A manifest with absolute paths (an environment you set up yourself) can
+be registered directly; the paths must exist on the HPC system (they
+aren't checked):
 
 ```console
 freva-client tool register path/to/freva-tool.toml

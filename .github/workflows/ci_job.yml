@@ -32,6 +32,7 @@ jobs:
   # can affect; other pull requests and releases (the release workflow
   # calls this one) run all.
   #
+  #   freva-tool/**                 tool + rest + client + integration
   #   freva-rest/**                 rest + integration
   #   freva-client/**               client + integration
   #   freva-data-portal-worker/**   portal + integration
@@ -44,6 +45,7 @@ jobs:
       contents: read
       pull-requests: read  # paths-filter lists a PR's files through the API
     outputs:
+      tool: ${{ steps.pick.outputs.tool }}
       rest: ${{ steps.pick.outputs.rest }}
       client: ${{ steps.pick.outputs.client }}
       portal: ${{ steps.pick.outputs.portal }}
@@ -58,6 +60,7 @@ jobs:
         uses: dorny/paths-filter@v3
         with:
           filters: |
+            tool: ["freva-tool/**"]
             rest: ["freva-rest/**"]
             client: ["freva-client/**"]
             portal: ["freva-data-portal-worker/**"]
@@ -75,6 +78,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           CALLED: ${{ inputs.all }}
           ACTOR: ${{ github.event.pull_request.user.login }}
+          TOOL: ${{ steps.filter.outputs.tool }}
           REST: ${{ steps.filter.outputs.rest }}
           CLIENT: ${{ steps.filter.outputs.client }}
           PORTAL: ${{ steps.filter.outputs.portal }}
@@ -87,12 +91,15 @@ jobs:
             all=true
           fi
           pick() { if [ "$all" = true ] || [ "$1" = true ]; then echo true; else echo false; fi; }
+          # rest and the client use freva-tool: they run when it changes
+          if [ "$TOOL" = true ]; then REST=true; CLIENT=true; fi
           integration=false
           if [ "$all" = true ] || [ "$REST" = true ] || [ "$CLIENT" = true ] || [ "$PORTAL" = true ]; then
             integration=true
           fi
           {
             echo "all=$all"
+            echo "tool=$(pick "$TOOL")"
             echo "rest=$(pick "$REST")"
             echo "client=$(pick "$CLIENT")"
             echo "portal=$(pick "$PORTAL")"
@@ -121,7 +128,7 @@ jobs:
       - name: Install packages
         shell: bash -l {0}
         run: >
-          python -m pip install -e ./freva-rest[dev,docs] -e ./freva-client
+          python -m pip install -e ./freva-tool -e ./freva-rest[dev,docs] -e ./freva-client
           -e ./freva-data-portal-worker[full]
           ruff codespell mypy pytest-stub IPython
       - name: Lint
@@ -147,7 +154,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [client, portal, rest, integration]
+        suite: [tool, client, portal, rest, integration]
         python: ["3.12", "3.13", "3.14", "3.15"]
         exclude:
           - {suite: rest, python: "3.13"}
@@ -180,10 +187,10 @@ jobs:
         if: steps.needed.outputs.run == 'true'
         shell: bash -l {0}
         run: >
-          python -m pip install -e ./freva-rest[dev,tests] -e ./freva-client
+          python -m pip install -e ./freva-tool[tests] -e ./freva-rest[dev,tests] -e ./freva-client
           -e ./freva-data-portal-worker[full] pytest-timeout
       - name: Start the services
-        if: steps.needed.outputs.run == 'true' && matrix.suite != 'client'
+        if: steps.needed.outputs.run == 'true' && !contains(fromJSON('["client", "tool"]'), matrix.suite)
         shell: bash -l {0}
         run: |
           $JUST certs

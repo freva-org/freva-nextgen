@@ -152,3 +152,6 @@ docs/reference/
 docs/admin/settings.md
 docs/llms.txt
 docs/llms-full.txt
+
+# local runs of `freva-tool try`
+freva-runs/

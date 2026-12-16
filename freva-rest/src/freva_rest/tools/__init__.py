@@ -1,10 +1,11 @@
-"""Freva tools: manifests, parameters and the input a tool's run gets.
+"""Freva tools: the catalogue, runs, and their history.
 
 A **tool** is what gets registered (a manifest and the code it runs); a
-**run** is one execution of a tool. See ``freva/tool-api-design.md``.
+**run** is one execution of a tool. The manifest and the job input are
+:mod:`freva_tool`'s, shared with the client and the tools themselves.
 """
 
-from .inputs import (
+from freva_tool import (
     InputError,
     dump_config,
     job_input,
@@ -12,7 +13,7 @@ from .inputs import (
     resolve_parameters,
     search_facets,
 )
-from .manifest import (
+from freva_tool.manifest import (
     FILE_NAME,
     Manifest,
     ManifestError,

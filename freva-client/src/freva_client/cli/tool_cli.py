@@ -384,6 +384,35 @@ def register_cli(
     print(f"{info['name']} {info['version']}")
 
 
+@tool_app.command(
+    name="install",
+    help=(
+        "Admins: install a tool on the HPC system and register it: from "
+        "freva-forge (owner/name@tag), a git URL, or a directory. Needs git "
+        "and pixi, on a machine that sees the HPC file system."
+    ),
+)
+@exception_handler
+def install_cli(
+    source: str = typer.Argument(..., help="owner/name@tag, a git URL@ref, or a path."),
+    into: Path = typer.Option(
+        ..., "--into", help="Where tools live: <into>/<name>/<version>."
+    ),
+    replace: bool = typer.Option(
+        False, "--replace", help="Replace this version if it is installed."
+    ),
+    host: Optional[str] = _host(),
+    verbose: int = _verbose(),
+    version: Optional[bool] = _version(),
+) -> None:
+    """Install a tool."""
+    from freva_client.tool_install import install
+
+    logger.set_verbosity(verbose)
+    installed = install(source, into, replace, host=host)
+    print(f"{installed.name} {installed.version}: {installed.root}")
+
+
 @tool_app.command(name="hide", help="Admins: hide a version of a tool, or show it.")
 @exception_handler
 def hide_cli(

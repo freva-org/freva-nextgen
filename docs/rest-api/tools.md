@@ -42,7 +42,7 @@ curl -X POST "$FREVA/api/freva-nextgen/tools/v1/tools/animator/runs" \
 
 | Endpoint | What |
 |---|---|
-| `POST /tools` | register: `manifest` (the file's text), `source` (`freva-tool.toml` or `pyproject.toml`), `replace` |
+| `POST /tools` | register: `manifest` (the file's text), `source` (`freva-tool.toml` or `pyproject.toml`), `replace`; `root` (where it is installed) and `variables` for a manifest with relative paths |
 | `PATCH /tools/{name}/{version}` | `{"hidden": true}` hides a version |
 
 ## Jobs (the run token)

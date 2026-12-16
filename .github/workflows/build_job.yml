@@ -158,6 +158,17 @@ jobs:
         name: Install flit
         run: python -m pip install flit
       -
+        name: Building freva-tool 📦 with flit
+        run: flit build
+        working-directory: freva-tool
+      -
+        name: publish freva-tool 📦 to PyPI (freva-rest and freva-client need it)
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+          verbose: true
+          packages-dir: freva-tool/dist
+      -
         name: Building freva-client 📦 with flit
         run: flit build
         working-directory: freva-client

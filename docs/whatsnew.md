@@ -41,6 +41,13 @@ All notable changes to this project will be documented in this file.
   history: filters, caption, notes, flags (private, shared, public,
   deleted), sharing, re-runs. `/api/freva-nextgen/tools/v1`,
   `freva-client tool ...`, `freva_client.tools`.
+- `freva-tool`, a new small package: the tool manifest, the job input and
+  running a tool, shared by freva-rest, freva-client and the tools.
+  `freva-tool check` and `freva-tool try` check a tool and run it locally.
+  Manifests may use paths relative to the tool and a pixi environment
+  (`environment = { pixi = "default" }`); `freva-client tool install`
+  installs a tool (from freva-forge, git or a directory), builds its
+  environment and registers it.
 - An API token with the `tools` scope gets the user's jobgate token when
   it is made, and ends no later than that token.
 - `freva-rest-token key` makes the key for `API_JOBGATE_TOKEN_KEY`.

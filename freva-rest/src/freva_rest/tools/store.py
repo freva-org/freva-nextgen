@@ -16,8 +16,9 @@ from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import BulkWriteError, DuplicateKeyError
 
+from freva_tool.manifest import Manifest
+
 from ..projects.names import MongoCollections
-from .manifest import Manifest
 
 OUTPUT: str = "run_output"
 PREVIEWS: str = "run_previews"

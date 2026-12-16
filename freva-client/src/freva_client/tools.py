@@ -116,11 +116,23 @@ def register(
     source: str = "freva-tool.toml",
     replace: bool = False,
     host: Optional[str] = None,
+    root: Optional[str] = None,
+    variables: Optional[Mapping[str, str]] = None,
 ) -> Dict[str, Any]:
     """Admins: register a tool from the text of its manifest
     (``freva-tool.toml``, or a ``pyproject.toml`` with ``[tool.freva.tool]``,
-    named by ``source``); ``replace`` overwrites a registered version."""
-    body = {"manifest": manifest, "source": source, "replace": replace}
+    named by ``source``); ``replace`` overwrites a registered version.
+
+    A manifest with relative paths needs ``root``, where the tool is on the
+    HPC system, and gets its environment's ``variables``: see
+    [`install`][freva_client.tool_install.install], which does it all."""
+    body: Dict[str, Any] = {
+        "manifest": manifest,
+        "source": source,
+        "replace": replace,
+        "root": root,
+        "variables": dict(variables or {}),
+    }
     return cast(Dict[str, Any], _call("POST", "/tools", host, body).json())
 
 

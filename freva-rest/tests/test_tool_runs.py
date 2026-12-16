@@ -213,8 +213,8 @@ def test_sweep_refreshes_active_runs() -> None:
 
 
 def test_resources() -> None:
-    from freva_rest.tools.manifest import parse_manifest
     from freva_rest.tools.service import ToolsError, resources
+    from freva_tool.manifest import parse_manifest
 
     manifest = parse_manifest(
         'name = "t"\nversion = "1"\nsummary = "s"\nauthors = ["a"]\n'
@@ -288,3 +288,24 @@ def test_jobgate_client() -> None:
     with pytest.raises(JobgateError, match="not reachable") as error:
         asyncio.run(gate.jobs("jg_x"))
     assert error.value.status == 502
+
+
+def test_searches_are_databrowser_facets() -> None:
+    """A tool's searches are in the databrowser's terms: its filters take them."""
+    from freva_rest.databrowser_api.core import facet_filters
+    from freva_tool import parse_manifest, resolve_parameters, search_facets
+
+    manifest = parse_manifest(
+        'name = "t"\nversion = "1"\nsummary = "s"\nauthors = ["a"]\n'
+        '[run]\ncommand = ["x"]\n'
+        '[parameters.variable]\ntype = "databrowser"\nsearch_result = "files"\n'
+        'multiple = true\ndefault = ["tas", "pr"]\n'
+        '[parameters.experiment]\ntype = "databrowser"\nsearch_result = "files"\n'
+        'default = "historical"\n'
+    )
+    searches = search_facets(manifest, resolve_parameters(manifest, {}))
+    assert searches["files"] == {
+        "variable": ["tas", "pr"],
+        "experiment": ["historical"],
+    }
+    assert len(facet_filters(searches["files"], ())) == 2

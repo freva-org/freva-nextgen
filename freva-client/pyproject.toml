@@ -33,6 +33,7 @@ dependencies = [
 "typer",
 "pandas",
 "xarray",
+"freva-tool",
 ]
 [project.scripts]
 freva-client = "freva_client:cli.app"

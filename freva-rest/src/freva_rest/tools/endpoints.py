@@ -23,12 +23,20 @@ from fastapi.responses import (
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from freva_tool.inputs import dump_config, load_config
+from freva_tool.manifest import (
+    FILE_NAME,
+    Manifest,
+    ManifestError,
+    is_resolved,
+    parse_manifest,
+    resolve,
+)
+
 from ..context import Access, ProjectContext, project_context, require
 from ..logger import logger
 from ..projects.access import ADMIN, TOOLS
 from ..rest import app
-from .inputs import dump_config, load_config
-from .manifest import FILE_NAME, Manifest, ManifestError, parse_manifest
 from .runs import (
     ACTIVE,
     FLAGS,
@@ -106,6 +114,19 @@ class ToolRegistration(BaseModel):
     replace: Annotated[
         bool, Field(description="Overwrite this version if it is registered.")
     ] = False
+    root: Annotated[
+        Optional[str],
+        Field(
+            description=(
+                "Where the tool is installed on the HPC system (absolute): "
+                "the manifest's relative paths are resolved against it."
+            )
+        ),
+    ] = None
+    variables: Annotated[
+        Dict[str, str],
+        Field(description="Set when the tool runs (its environment's activation)."),
+    ] = {}
 
 
 class ToolVisibility(BaseModel):
@@ -364,13 +385,24 @@ async def register_tool(
 ) -> ToolDetail:
     """Admins: register a tool from its manifest.
 
-    The environment the manifest names must exist on the HPC system; it is
-    not checked here.
+    A manifest with relative paths (a tool from freva-forge) needs the
+    ``root`` it is installed at; ``freva-client tool install`` does both.
+    The paths must exist on the HPC system; they are not checked here.
     """
     try:
         manifest = parse_manifest(body.manifest, body.source)
-    except ManifestError as error:
+        if body.root is not None:
+            manifest = resolve(manifest, body.root, body.variables)
+    except (ManifestError, ValueError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
+    if not is_resolved(manifest):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "The manifest has relative paths: give the root it is installed "
+                "at, or install it with freva-client tool install."
+            ),
+        )
     store = ToolStore(access.ctx.mongo_db)
     try:
         await store.register(

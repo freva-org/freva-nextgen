@@ -11,8 +11,8 @@ A tool is described in a ``freva-tool.toml``, or with the same keys under
     authors = ["Jane Doe <jane@example.org>"]
 
     [run]
-    command = ["python", "animate.py"]
-    environment = { prefix = "/work/freva/tools/animator/1.2.0" }
+    command = ["python", "src/animate.py"]   # runs in the tool's directory
+    environment = { pixi = "default" }        # from the tool's pixi.toml
 
     [parameters.variable]
     type = "databrowser"
@@ -25,8 +25,11 @@ A tool is described in a ``freva-tool.toml``, or with the same keys under
     default = 10
 
 The command gets the path of the job input, a JSON file with the
-parameters, as its last argument (see :mod:`freva_rest.tools.inputs`).
+parameters, as its last argument (see :mod:`freva_tool.inputs`).
 freva-rest stores and validates manifests; it never imports a tool's code.
+
+Paths may be relative to the tool, as in a repository of freva-forge;
+:func:`resolve` makes them absolute for where a server installed it.
 
 Everything here is pure: :func:`parse_manifest` takes the text of a file.
 """
@@ -35,6 +38,7 @@ import re
 import shlex
 import tomllib
 from datetime import datetime
+from pathlib import PurePosixPath
 from typing import (
     Annotated,
     Any,
@@ -399,21 +403,47 @@ Parameter = Annotated[
 # ---------------------------------------------------------------------------
 
 
+def _relative_ok(value: str, what: str) -> str:
+    """``value`` if it is absolute, or relative without leaving the tool."""
+    if value.startswith("~"):
+        raise ValueError(f"the {what} can't start with ~")
+    if not value.startswith("/") and ".." in PurePosixPath(value).parts:
+        raise ValueError(f"the {what} can't leave the tool's directory (..)")
+    return value
+
+
 class Environment(_Strict):
     """Where the tool's software is.
 
-    For now an environment an admin set up (a conda or pixi prefix); later
-    one built from the tool's ``pixi.toml``, or an image.
+    ``pixi``: the name of an environment of the tool's ``pixi.toml`` (a
+    tool from freva-forge); installing the tool builds it. ``prefix``: a
+    conda or pixi prefix, absolute or relative to the tool. ``variables``
+    are set when the tool runs (installing fills in the environment's
+    activation, e.g. ``PROJ_DATA``).
     """
 
     prefix: Optional[str] = None
+    pixi: Optional[Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]*$")]] = None
+    variables: Dict[str, str] = Field(default_factory=dict)
 
     @field_validator("prefix")
     @classmethod
-    def _absolute(cls, value: Optional[str]) -> Optional[str]:
-        if value is not None and not value.startswith("/"):
-            raise ValueError("the environment prefix must be an absolute path")
+    def _path(cls, value: Optional[str]) -> Optional[str]:
+        return None if value is None else _relative_ok(value, "environment prefix")
+
+    @field_validator("variables")
+    @classmethod
+    def _names(cls, value: Dict[str, str]) -> Dict[str, str]:
+        bad = sorted(k for k in value if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k))
+        if bad:
+            raise ValueError(f"not variable names: {', '.join(bad)}")
         return value
+
+    @model_validator(mode="after")
+    def _one(self) -> "Environment":
+        if self.prefix is not None and self.pixi is not None:
+            raise ValueError("give a pixi environment or a prefix, not both")
+        return self
 
 
 class Resources(_Strict):
@@ -444,17 +474,16 @@ class Run(_Strict):
     command: Tuple[str, ...]
     """No shell; the path of the job input is added as the last argument."""
     directory: Optional[str] = None
-    """Where the tool's code is (absolute); the command runs there. Without
-    it, in the run's output directory."""
+    """Where the command runs: absolute, or relative to the tool (the
+    tool's own directory when it is installed). Without it, in the run's
+    output directory (or the tool's directory, once installed)."""
     environment: Environment = Field(default_factory=Environment)
     resources: Resources = Field(default_factory=Resources)
 
     @field_validator("directory")
     @classmethod
-    def _absolute(cls, value: Optional[str]) -> Optional[str]:
-        if value is not None and not value.startswith("/"):
-            raise ValueError("the directory must be an absolute path")
-        return value
+    def _path(cls, value: Optional[str]) -> Optional[str]:
+        return None if value is None else _relative_ok(value, "directory")
 
     @field_validator("command", mode="before")
     @classmethod
@@ -649,3 +678,51 @@ def parse_manifest(text: str, source: str = FILE_NAME) -> Manifest:
         return Manifest.model_validate(manifest_table(data, source))
     except ValidationError as error:
         raise ManifestError(source, _problems(error)) from None
+
+
+def is_resolved(manifest: Manifest) -> bool:
+    """Whether every path of ``manifest`` is absolute (it can run as it is)."""
+    run = manifest.run
+    return (
+        (run.directory is None or run.directory.startswith("/"))
+        and run.environment.pixi is None
+        and (run.environment.prefix is None or run.environment.prefix.startswith("/"))
+    )
+
+
+def resolve(
+    manifest: Manifest, root: str, variables: Optional[Mapping[str, str]] = None
+) -> Manifest:
+    """``manifest`` for the tool installed at ``root``: paths made absolute.
+
+    The command runs in ``directory`` under ``root`` (``root`` itself
+    without one); a pixi environment is ``root/.pixi/envs/<name>``;
+    ``variables`` (the environment's activation) are added.
+    """
+    if not root.startswith("/"):
+        raise ValueError("the tool's root must be an absolute path")
+    base = PurePosixPath(root)
+    run = manifest.run
+    env = run.environment
+    directory = run.directory or "."
+    if not directory.startswith("/"):
+        directory = str(base / directory) if directory != "." else str(base)
+    prefix = env.prefix
+    if env.pixi is not None:
+        prefix = str(base / ".pixi" / "envs" / env.pixi)
+    elif prefix is not None and not prefix.startswith("/"):
+        prefix = str(base / prefix)
+    environment = env.model_copy(
+        update={
+            "prefix": prefix,
+            "pixi": None,
+            "variables": {**env.variables, **(variables or {})},
+        }
+    )
+    return manifest.model_copy(
+        update={
+            "run": run.model_copy(
+                update={"directory": directory, "environment": environment}
+            )
+        }
+    )

@@ -60,7 +60,7 @@ certs:
 # exercised by the integration suite), so the suites don't check coverage;
 # `just coverage` combines whatever suites ran and checks the total.
 
-# Run a suite (rest, client, portal, integration, all) with coverage; more args go to pytest
+# Run a suite (tool, rest, client, portal, integration, all) with coverage; more args go to pytest
 [group('tests')]
 test suite="all" *args:
     #!/usr/bin/env bash
@@ -70,7 +70,7 @@ test suite="all" *args:
       all)
         # Every suite runs even if one fails, then the combined coverage.
         failed=()
-        for s in client portal rest integration; do
+        for s in tool client portal rest integration; do
           just --justfile {{ justfile() }} --working-directory "$PWD" test "$s" "$@" || failed+=("$s")
         done
         just --justfile {{ justfile() }} --working-directory "$PWD" coverage || failed+=(coverage)
@@ -79,12 +79,13 @@ test suite="all" *args:
           exit 1
         fi
         exit 0 ;;
+      tool)        paths=(freva-tool/tests); cov=(--cov=freva-tool) ;;
       rest)        paths=(freva-rest/tests); cov=(--cov=freva-rest) ;;
       client)      paths=(freva-client/tests); cov=(--cov=freva-client) ;;
       portal)      paths=(freva-data-portal-worker/tests); cov=(--cov=freva-data-portal-worker) ;;
       integration) paths=(tests/integration)
-                   cov=(--cov=freva-rest --cov=freva-client --cov=freva-data-portal-worker) ;;
-      *) echo "unknown suite '$suite': pick rest, client, portal, integration or all" >&2; exit 2 ;;
+                   cov=(--cov=freva-rest --cov=freva-client --cov=freva-tool --cov=freva-data-portal-worker) ;;
+      *) echo "unknown suite '$suite': pick tool, rest, client, portal, integration or all" >&2; exit 2 ;;
     esac
     case "$suite" in rest|integration) just --justfile {{ justfile() }} --working-directory "$PWD" wait-oidc ;; esac
     COVERAGE_FILE=".coverage-$suite" python -m pytest "${paths[@]}" "${cov[@]}" \
@@ -105,7 +106,7 @@ coverage:
 # staged files; without any they check everything. The rules are in
 # [tool.ruff] in pyproject.toml.
 
-src := "freva-rest/src freva-client/src freva-data-portal-worker/src"
+src := "freva-rest/src freva-client/src freva-tool/src freva-data-portal-worker/src"
 spell_ignore := "-L zar -L Callendar -L Reay -L Wirth -L Yau"
 # Written by dev-env/docs.py, not by us
 spell_skip := "--skip=docs/reference,docs/snippets,docs/assets"

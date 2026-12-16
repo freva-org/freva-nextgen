@@ -39,28 +39,23 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import IO, Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import IO, Any, Dict, List, Mapping, Optional, Tuple
 
 import requests
 
+from freva_tool.runtime import INPUT_FILE, command_line, tool_environment
+from freva_tool.runtime import results as run_results
+
 ENV_TOKEN = "FREVA_RUN_TOKEN"
-INPUT_FILE = "freva-run.json"
-RESULTS_FILE = "freva-results.json"
 PATH = "/tools/v1/runs"
 SEND_EVERY = 1.0
 """Seconds between two sends of output."""
 CHUNK_BYTES = 256 * 1024
-MAX_RESULTS = 10000
 PREVIEW_BYTES = 2 * 1024 * 1024
 PREVIEW_SIZE = 800
 GRACE = 30.0
 """Seconds the tool has to end after a SIGTERM."""
 
-_TYPES = {
-    "image": {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"},
-    "data": {".nc", ".nc4", ".grb", ".grib", ".grib2", ".zarr", ".h5", ".hdf5"},
-    "text": {".txt", ".log", ".csv", ".json", ".md", ".html", ".toml", ".yaml"},
-}
 _MEDIA = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -77,81 +72,6 @@ class ExecError(RuntimeError):
 # ---------------------------------------------------------------------------
 # Pure helpers
 # ---------------------------------------------------------------------------
-
-
-def result_type(path: str) -> str:
-    """``image``, ``data``, ``text`` or ``other``, by the file's suffix."""
-    suffix = Path(path).suffix.lower()
-    for kind, suffixes in _TYPES.items():
-        if suffix in suffixes:
-            return kind
-    return "other"
-
-
-def tool_environment(
-    base: Mapping[str, str], prefix: Optional[str], run_id: str, output_dir: Path
-) -> Dict[str, str]:
-    """The tool's environment: without the run token; the tool's
-    environment's ``bin`` first on ``PATH``."""
-    env = {k: v for k, v in base.items() if k != ENV_TOKEN}
-    if prefix:
-        env["PATH"] = os.pathsep.join(
-            p for p in (str(Path(prefix) / "bin"), env.get("PATH", "")) if p
-        )
-    env["FREVA_RUN_ID"] = run_id
-    env["FREVA_OUTPUT_DIR"] = str(output_dir)
-    return env
-
-
-def command_line(
-    command: Sequence[str], prefix: Optional[str], input_path: Path
-) -> List[str]:
-    """The tool's command, its program found in the environment first."""
-    program = command[0]
-    if prefix and "/" not in program:
-        candidate = Path(prefix) / "bin" / program
-        if candidate.exists():
-            program = str(candidate)
-    return [program, *command[1:], str(input_path)]
-
-
-def listed_results(output_dir: Path, listing: Any) -> List[Dict[str, Any]]:
-    """The results ``freva-results.json`` lists, checked."""
-    if not isinstance(listing, list):
-        raise ValueError(f"{RESULTS_FILE} must hold a list")
-    results = []
-    for item in listing[:MAX_RESULTS]:
-        if isinstance(item, str):
-            item = {"path": item}
-        if not isinstance(item, dict) or not isinstance(item.get("path"), str):
-            raise ValueError(f"{RESULTS_FILE}: every result needs a path")
-        path = Path(item["path"])
-        path = path if path.is_absolute() else output_dir / path
-        facets = item.get("databrowser")
-        results.append(
-            {
-                "path": str(path),
-                "type": str(item.get("type") or result_type(str(path))),
-                "caption": str(item.get("caption", "")),
-                "facets": facets
-                if isinstance(facets, dict)
-                else ({} if facets else None),
-            }
-        )
-    return results
-
-
-def found_results(output_dir: Path) -> List[Dict[str, Any]]:
-    """Every file the tool made (without freva's own files)."""
-    files = sorted(
-        p
-        for p in output_dir.rglob("*")
-        if p.is_file() and p.name not in (INPUT_FILE, RESULTS_FILE)
-    )
-    return [
-        {"path": str(p), "type": result_type(str(p)), "caption": "", "facets": None}
-        for p in files[:MAX_RESULTS]
-    ]
 
 
 def preview(path: Path) -> Optional[Tuple[str, bytes]]:
@@ -298,12 +218,8 @@ class OutputSender:
 
 
 def _report_results(reporter: Reporter, sender: OutputSender, output_dir: Path) -> None:
-    listing = output_dir / RESULTS_FILE
     try:
-        if listing.is_file():
-            results = listed_results(output_dir, json.loads(listing.read_text()))
-        else:
-            results = found_results(output_dir)
+        results = run_results(output_dir)
     except (ValueError, OSError) as error:
         sender.note(f"freva: no results: {error}")
         return
@@ -371,14 +287,17 @@ def exec_run(
         "/start",
         json={"host": socket.gethostname(), "output_dir": str(output_dir)},
     )
-    prefix = (job.get("environment") or {}).get("prefix")
+    environment = job.get("environment") or {}
+    prefix = environment.get("prefix")
     argv = command_line(job["command"], prefix, input_path)
     sender = OutputSender(reporter)
     try:
         process = subprocess.Popen(
             argv,
             cwd=job.get("directory") or output_dir,
-            env=tool_environment(env, prefix, run_id, output_dir),
+            env=tool_environment(
+                env, prefix, run_id, output_dir, environment.get("variables")
+            ),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             start_new_session=True,

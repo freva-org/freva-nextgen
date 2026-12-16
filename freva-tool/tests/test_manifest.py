@@ -1,4 +1,4 @@
-"""Tool manifests and the input of a run (freva_rest.tools)."""
+"""Tool manifests and the input of a run."""
 
 import json
 from datetime import datetime
@@ -6,8 +6,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from freva_rest.databrowser_api.core import facet_filters
-from freva_rest.tools import (
+from freva_tool import (
     InputError,
     Manifest,
     ManifestError,
@@ -194,7 +193,7 @@ cpus = 0
 mem = "lots"
 time = "2h"
 [run.environment]
-prefix = "relative/env"
+prefix = "~/env"
 """
         )
         found = problems(text)
@@ -203,7 +202,7 @@ prefix = "relative/env"
             "run.resources.cpus",
             "memory like",
             "time like",
-            "absolute path",
+            "start with ~",
         ):
             assert part in found
         assert "the command must not be empty" in problems(
@@ -471,8 +470,6 @@ class TestSearches:
             },
             "reference_files": {"experiment": ["historical"]},
         }
-        # The facets are the databrowser's: its filters take them.
-        assert len(facet_filters(searches["input_files"], ())) == 4
 
     def test_no_values_no_search(self) -> None:
         tool = manifest()

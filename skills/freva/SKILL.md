@@ -87,9 +87,8 @@ summary = "Animates a variable."
 authors = ["Jane Doe <jane@example.org>"]
 
 [run]
-command = ["python", "animate.py"]          # a list, no shell
-directory = "/work/tools/animator"          # where the code is
-environment = { prefix = "/work/envs/animator" }
+command = ["python", "src/animate.py"]      # a list, no shell; runs in the tool's directory
+environment = { pixi = "default" }          # from the tool's pixi.toml
 
 [parameters.variable]
 type = "databrowser"                        # string, integer, float, bool, datetime, path, range
@@ -102,8 +101,14 @@ default = ["tas"]
 Results: list them in `<output_dir>/freva-results.json`
 (`[{"path": "plot.png", "caption": "..."}, {"path": "out.nc",
 "databrowser": {"project": "mine"}}]`); `databrowser` adds a data file as
-the user's data. An admin registers the tool:
-`freva-client tool register freva-tool.toml`.
+the user's data.
+
+Check and try it locally, without a server (`pip install freva-tool`):
+`freva-tool check`, then `freva-tool try key=value --files
+input_files='data/*.nc'` (searches don't run locally: give their files).
+Share it through freva-forge (a PR to `freva-forge/staged-tools`). An
+admin installs it: `freva-client tool install freva-forge/<tool>@<tag>
+--into /work/freva/tools`.
 
 ## Don'ts
 

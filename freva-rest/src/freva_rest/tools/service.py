@@ -11,13 +11,14 @@ import contextlib
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+from freva_tool.inputs import job_input, resolve_parameters, search_facets
+from freva_tool.manifest import Manifest, Resources
+
 from ..config import ServerConfig
 from ..logger import logger
 from ..projects.access import USERDATA, hash_token
 from . import secret
-from .inputs import job_input, resolve_parameters, search_facets
 from .jobgate import Jobgate, JobgateError
-from .manifest import Manifest, Resources
 from .runs import (
     ACTIVE,
     new_run_id,
@@ -233,7 +234,7 @@ async def submit_run(
     A run that can't be submitted is stored as ``broken`` with the reason,
     then the error is raised.
     """
-    from .inputs import InputError
+    from freva_tool.inputs import InputError
 
     ctx = access.ctx
     config: ServerConfig = ctx.config

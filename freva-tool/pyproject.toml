@@ -1,0 +1,39 @@
+[build-system]
+requires = ["flit_core >=3.2"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "freva-tool"
+dynamic = ["version"]
+description = "Freva tools: the manifest, the job input, and checking and trying a tool"
+authors = [{name = "DKRZ, Clint", email = "freva@dkrz.de"}]
+readme = "README.md"
+license = {text = "BSD-3-Clause"}
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: BSD License",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2", "packaging"]
+
+[project.scripts]
+freva-tool = "freva_tool.cli:main"
+
+[project.urls]
+Documentation = "https://freva-nextgen.readthedocs.io/en/latest/tools/writing/"
+Source = "https://github.com/freva-org/freva-nextgen"
+
+[project.optional-dependencies]
+tests = ["pytest", "pytest-cov"]
+
+[tool.flit.sdist]
+include = ["README.md"]

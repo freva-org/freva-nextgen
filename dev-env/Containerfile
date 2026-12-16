@@ -32,9 +32,11 @@ ENV PATH=/opt/conda/bin:$PATH \
 # pyproject.toml needs a new image.
 COPY freva-rest /src/freva-rest
 COPY freva-client /src/freva-client
+COPY freva-tool /src/freva-tool
 COPY freva-data-portal-worker /src/freva-data-portal-worker
 RUN python -m pip install --no-build-isolation flit-core appdirs \
  && python -m pip install --no-build-isolation \
+      -e "/src/freva-tool[tests]" \
       -e "/src/freva-rest[dev,tests,docs]" \
       -e /src/freva-client \
       -e "/src/freva-data-portal-worker[full]" \

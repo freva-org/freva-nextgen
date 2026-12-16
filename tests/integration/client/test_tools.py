@@ -463,3 +463,27 @@ def test_register_from_the_cli(tools_on: Dict[str, Any], cli_runner: CliRunner) 
             cli_app, ["tool", "hide", "hello", "0.1.0", "--show", "--host", host]
         )
     assert [t["name"] for t in tools.list_tools(host=host)] == ["hello", "tester"]
+
+
+def test_register_relative_paths(tools_on: Dict[str, Any]) -> None:
+    host = host_of(tools_on["url"])
+    forge_style = manifest(tools_on["script"], "2.0.0").replace(
+        f"command = [{json.dumps(sys.executable)}, {json.dumps(str(tools_on['script']))}]",
+        'command = ["python", "src/main.py"]\nenvironment = { pixi = "default" }',
+    )
+    with mock.patch("freva_client.auth.authenticate", return_value=tools_on["admin"]):
+        with pytest.raises(tools.ToolError, match="relative paths"):
+            tools.register(forge_style, host=host)
+        tools.register(
+            forge_style,
+            host=host,
+            root="/work/tools/tester/2.0.0",
+            variables={"PROJ_DATA": "/p"},
+        )
+    run = tools.tool_info("tester", "2.0.0", host=host)["manifest"]["run"]
+    assert run["directory"] == "/work/tools/tester/2.0.0"
+    assert run["environment"] == {
+        "prefix": "/work/tools/tester/2.0.0/.pixi/envs/default",
+        "pixi": None,
+        "variables": {"PROJ_DATA": "/p"},
+    }
