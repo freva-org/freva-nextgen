@@ -38,6 +38,13 @@ class TestFlavourAuth:
             == "https://freva.example.org/api/freva-nextgen/databrowser"
         )
 
+    def test_databrowser_url_without_host(self) -> None:
+        """Without a host and without a config there is no URL to ask."""
+        with mock.patch(
+            "freva_client.cli.databrowser_cli.Config", side_effect=ValueError
+        ):
+            assert _databrowser_url(None) is None
+
     @pytest.mark.parametrize(
         ("flavour", "login"), [("waterpark", False), ("mine", True)]
     )
