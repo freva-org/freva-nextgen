@@ -1,6 +1,6 @@
 """Test for the authorisation utilities."""
 
-from typing import Dict
+from typing import Any, Dict
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -14,10 +14,15 @@ def test_missing_oidc_server(test_server: str, mocker: MockerFixture) -> None:
     """Test the behaviour of a missing oidc server."""
     from freva_rest.auth import auth as oidc_auth
 
-    async def _noop() -> None:
+    async def _noop(*args: Any, **kwargs: Any) -> None:
         pass
 
-    mocker.patch.object(oidc_auth, "_verifier", None)
+    # py-oidc-auth >= 2612.5 keeps the verifier per provider, _verifier is a
+    # read-only property of the default one.
+    if isinstance(getattr(type(oidc_auth), "_verifier", None), property):
+        mocker.patch.object(oidc_auth._default, "verifier", None)
+    else:
+        mocker.patch.object(oidc_auth, "_verifier", None)
     mocker.patch.object(oidc_auth, "_ensure_auth_initialized", _noop)
 
     for url in ("", "http://example.org/foo", "http://muhah.zupap"):

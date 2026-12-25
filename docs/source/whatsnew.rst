@@ -3,8 +3,8 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
-Unreleased
-^^^^^^^^^^
+v2612.0.0
+^^^^^^^^^
 
 Added
 """""
@@ -24,6 +24,9 @@ Fixed
 - Logins use the callback ports the server announces under
   ``/auth/v2/auth-ports`` instead of the client library's defaults.
 - ``freva-client auth --timeout 0`` waits indefinitely, as documented.
+- The ``freva-client databrowser`` commands no longer ask for a login when a
+  global custom flavour is used (``--flavour waterpark``); they asked the
+  server about the flavour with the bare ``--host`` value.
 
 v2611.0.0
 ^^^^^^^^^

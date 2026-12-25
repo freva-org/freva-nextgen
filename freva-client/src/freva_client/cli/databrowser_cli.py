@@ -28,6 +28,7 @@ from freva_client.utils import (
     logger,
     requires_authentication,
 )
+from freva_client.utils.databrowser_utils import Config
 from freva_client.utils.types import ZarrOptionsDict
 
 from .cli_utils import parse_cli_args, print_df, version_callback
@@ -48,6 +49,19 @@ from .zarr_cli import (
     TimeMethod,
     reduction_options,
 )
+
+
+def _databrowser_url(host: Optional[str]) -> Optional[str]:
+    """Return the databrowser API URL for ``--host``, or from the config.
+
+    ``requires_authentication`` asks ``<databrowser url>/flavours`` whether a
+    flavour is global. Given the bare host it got no answer and asked every
+    user of a global custom flavour to log in.
+    """
+    try:
+        return Config(host).databrowser_url
+    except ValueError:
+        return None
 
 
 class UniqKeys(str, Enum):
@@ -265,7 +279,7 @@ def metadata_search(
     """
     logger.set_verbosity(verbose)
     logger.debug("Search the databrowser")
-    if requires_authentication(flavour=flavour, databrowser_url=host):
+    if requires_authentication(flavour=flavour, databrowser_url=_databrowser_url(host)):
         authenticate(host=host, token_file=token_file)
     result = databrowser.metadata_search(
         *(facets or []),
@@ -515,7 +529,7 @@ def data_search(
     )
     aggregate = Aggregate[aggregate] if aggregate else None
     if aggregate is not None or requires_authentication(
-        flavour=flavour, zarr=zarr, databrowser_url=host
+        flavour=flavour, zarr=zarr, databrowser_url=_databrowser_url(host)
     ):
         authenticate(host=host, token_file=token_file)
     if aggregate is not None:
@@ -677,7 +691,9 @@ def intake_catalogue(
         zarr_options={"public": public, "ttl_seconds": ttl_seconds},
         **(parse_cli_args(search_keys or [])),
     )
-    if requires_authentication(flavour=flavour, zarr=zarr, databrowser_url=host):
+    if requires_authentication(
+        flavour=flavour, zarr=zarr, databrowser_url=_databrowser_url(host)
+    ):
         authenticate(host=host, token_file=token_file)
     with NamedTemporaryFile(suffix=".json") as temp_f:
         result._create_intake_catalogue_file(str(filename or temp_f.name))
@@ -824,7 +840,7 @@ def stac_catalogue(
         zarr_options={},
         **(parse_cli_args(search_keys or [])),
     )
-    if requires_authentication(flavour=flavour, databrowser_url=host):
+    if requires_authentication(flavour=flavour, databrowser_url=_databrowser_url(host)):
         authenticate(host=host, token_file=token_file)
     print(result.stac_catalogue(filename=filename))
 
@@ -959,7 +975,7 @@ def count_values(
         bbox or search_kws.pop("bbox", None),
     )
     facets = facets or []
-    if requires_authentication(flavour=flavour, databrowser_url=host):
+    if requires_authentication(flavour=flavour, databrowser_url=_databrowser_url(host)):
         authenticate(host=host, token_file=token_file)
     if detail:
         result = databrowser.count_values(
