@@ -495,9 +495,10 @@ def _axis_seconds(ds: xr.Dataset, dim: str) -> Optional[np.ndarray]:
     if scale is None:
         return None
     try:
-        return np.asarray(var.values, dtype="float64") * scale
+        seconds: np.ndarray = np.asarray(var.values, dtype="float64") * scale
     except (TypeError, ValueError):
         return None
+    return seconds
 
 
 def _median_step_seconds(ds: xr.Dataset, dim: str) -> Optional[float]:
