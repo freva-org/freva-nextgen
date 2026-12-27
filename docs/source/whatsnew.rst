@@ -3,6 +3,14 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+Unreleased
+^^^^^^^^^^
+
+Fixed
+"""""
+- The access instructions for remote zarr stores now list ``fsspec`` in the
+  install line.
+
 v2612.0.0
 ^^^^^^^^^
 
