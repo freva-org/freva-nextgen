@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="keywords" content="freva, climate, data, evaluation, science, reproducibility">
 
-    <title>Authentication using the freva-client library &#8212; Freva Databrowser 2611.0.0 documentation</title>
+    <title>Authentication using the freva-client library &#8212; Freva Databrowser 2612.0.0 documentation</title>
   
   
   
@@ -34,8 +34,8 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -43,12 +43,12 @@
     <link rel="stylesheet" type="text/css" href="../_static/code-tabs.css?v=1bc26e2f" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=4c28454c"></script>
+    <script src="../_static/documentation_options.js?v=90c902c7"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -61,9 +61,9 @@
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'auth/auth-lib';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://freva-nextgen.readthedocs.io/en/latest/_static/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '2611.0.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '2612.0.0';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             false;
         </script>
@@ -149,8 +149,8 @@
       
     
     
-    <img src="../_static/logo.png" class="logo__image only-light" alt="Freva Databrowser 2611.0.0 documentation - Home"/>
-    <img src="../_static/logo.png" class="logo__image only-dark pst-js-only" alt="Freva Databrowser 2611.0.0 documentation - Home"/>
+    <img src="../_static/logo.png" class="logo__image only-light" alt="Freva Databrowser 2612.0.0 documentation - Home"/>
+    <img src="../_static/logo.png" class="logo__image only-dark pst-js-only" alt="Freva Databrowser 2612.0.0 documentation - Home"/>
   
   
 </a></div>
@@ -498,7 +498,7 @@
 with the authentication system.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="freva_client.authenticate">
-<span class="sig-prename descclassname"><span class="pre">freva_client.</span></span><span class="sig-name descname"><span class="pre">authenticate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_file</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">host</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">force</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">30</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Token</span></span></span><a class="headerlink" href="#freva_client.authenticate" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">freva_client.</span></span><span class="sig-name descname"><span class="pre">authenticate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_file</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">host</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">force</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">30</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scopes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flow</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'auto'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'device'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'code'</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Token</span></span></span><a class="headerlink" href="#freva_client.authenticate" title="Link to this definition">#</a></dt>
 <dd><p>Authenticate to the host.</p>
 <p>This method generates a new access token that should be used for restricted methods.</p>
 <dl class="field-list simple">
@@ -509,6 +509,11 @@ the access token. This is recommended for non-interactive environments.</p></li>
 <li><p><strong>host</strong> (<em>str</em><em>, </em><em>optional</em>) – The hostname of the REST server.</p></li>
 <li><p><strong>force</strong> (<em>bool</em><em>, </em><em>default: False</em>) – Force token recreation, even if current token is still valid.</p></li>
 <li><p><strong>timeout</strong> (<em>int</em><em>, </em><em>default: 30</em>) – Set the timeout, None for indefinite.</p></li>
+<li><p><strong>scopes</strong> (<em>str</em><em> or </em><em>list</em><em> of </em><em>str</em><em>, </em><em>optional</em>) – Scopes to request instead of the server’s default ones, e.g.
+<code class="docutils literal notranslate"><span class="pre">&quot;openid</span> <span class="pre">email&quot;</span></code>.  Such a token is cached next to the default
+login and never stands in for it.</p></li>
+<li><p><strong>flow</strong> (<em>str</em><em>, </em><em>default: auto</em>) – <code class="docutils literal notranslate"><span class="pre">auto</span></code> logs in with the device flow, or with the code flow where
+the server has no device flow.  <code class="docutils literal notranslate"><span class="pre">device</span></code> and <code class="docutils literal notranslate"><span class="pre">code</span></code> force one.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -523,6 +528,11 @@ the access token. This is recommended for non-interactive environments.</p></li>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">freva_client</span><span class="w"> </span><span class="kn">import</span> <span class="n">authenticate</span>
 <span class="n">token</span> <span class="o">=</span> <span class="n">authenticate</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">120</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Only some scopes, with the browser based code flow:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">freva_client</span><span class="w"> </span><span class="kn">import</span> <span class="n">authenticate</span>
+<span class="n">token</span> <span class="o">=</span> <span class="n">authenticate</span><span class="p">(</span><span class="n">scopes</span><span class="o">=</span><span class="s2">"openid email"</span><span class="p">,</span> <span class="n">flow</span><span class="o">=</span><span class="s2">"code"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Batch mode authentication with a refresh token:</p>
@@ -547,21 +557,33 @@ sub command of the command line interface</p>
  Create OAuth2 access and refresh token.                                        
                                                                                 
 [2m╭─[0m[2m Options [0m[2m───────────────────────────────────────────────────────────────────[0m[2m─╮[0m
-[2m│[0m [1;36m-[0m[1;36m-host[0m                [1;2;33m&lt;[0m[1;33mstr[0m[1;2;33m&gt;[0m[1;33m [0m  Set the hostname of the databrowser, if not    [2m│[0m
-[2m│[0m                               set (default) the hostname is read from a      [2m│[0m
-[2m│[0m                               config file                                    [2m│[0m
-[2m│[0m [1;36m-[0m[1;36m-token[0m[1;36m-file[0m          [1;2;33m&lt;[0m[1;33mstr[0m[1;2;33m&gt;[0m[1;33m [0m  Instead of authenticating via code based       [2m│[0m
-[2m│[0m                               authentication flow you can set the path to    [2m│[0m
-[2m│[0m                               the json file that contains a `refresh token`  [2m│[0m
-[2m│[0m                               containing a refresh_token key.                [2m│[0m
-[2m│[0m [1;36m-[0m[1;36m-force[0m       [1;32m-f[0m      [1;2;33m&lt;[0m[1;33mbool[0m[1;2;33m&gt;[0m  Force token recreation, even if current token  [2m│[0m
-[2m│[0m                               is still valid.                                [2m│[0m
-[2m│[0m [1;36m-[0m[1;36m-timeout[0m             [1;2;33m&lt;[0m[1;33mint[0m[1;2;33m&gt;[0m[1;33m [0m  Set the timeout for login in secdonds, 0 for   [2m│[0m
-[2m│[0m                               indefinite                                     [2m│[0m
-[2m│[0m                               [2m[default: 30]                                 [0m [2m│[0m
-[2m│[0m               [1;32m-v[0m      [1;2;33m&lt;[0m[1;33mint[0m[1;2;33m&gt;[0m[1;33m [0m  Increase verbosity [2m[default: 0][0m                [2m│[0m
-[2m│[0m [1;36m-[0m[1;36m-version[0m     [1;32m-V[0m      [1;2;33m&lt;[0m[1;33mbool[0m[1;2;33m&gt;[0m  Show version an exit                           [2m│[0m
-[2m│[0m [1;36m-[0m[1;36m-help[0m                [1;2;33m&lt;[0m[1;33mbool[0m[1;2;33m&gt;[0m  Show this message and exit.                    [2m│[0m
+[2m│[0m [1;36m-[0m[1;36m-host[0m                [1;2;33m&lt;[0m[1;33mstr[0m[1;2;33m&gt;[0m[1;33m             [0m  Set the hostname of the            [2m│[0m
+[2m│[0m                                           databrowser, if not set (default)  [2m│[0m
+[2m│[0m                                           the hostname is read from a config [2m│[0m
+[2m│[0m                                           file                               [2m│[0m
+[2m│[0m [1;36m-[0m[1;36m-token[0m[1;36m-file[0m          [1;2;33m&lt;[0m[1;33mstr[0m[1;2;33m&gt;[0m[1;33m             [0m  Instead of authenticating via code [2m│[0m
+[2m│[0m                                           based authentication flow you can  [2m│[0m
+[2m│[0m                                           set the path to the json file that [2m│[0m
+[2m│[0m                                           contains a `refresh token`         [2m│[0m
+[2m│[0m                                           containing a refresh_token key.    [2m│[0m
+[2m│[0m                                           [2;33m[env var: OIDC_TOKEN_FILE]        [0m [2m│[0m
+[2m│[0m [1;36m-[0m[1;36m-force[0m       [1;32m-f[0m      [1;2;33m&lt;[0m[1;33mbool[0m[1;2;33m&gt;[0m[1;33m            [0m  Force token recreation, even if    [2m│[0m
+[2m│[0m                                           current token is still valid.      [2m│[0m
+[2m│[0m [1;36m-[0m[1;36m-scope[0m       [1;32m-s[0m      [1;2;33m&lt;[0m[1;33mlist[str][0m[1;2;33m&gt;[0m[1;33m       [0m  Scope to request instead of the    [2m│[0m
+[2m│[0m                                           server's default ones. Repeat the  [2m│[0m
+[2m│[0m                                           option, or give several separated  [2m│[0m
+[2m│[0m                                           by spaces.                         [2m│[0m
+[2m│[0m [1;36m-[0m[1;36m-flow[0m                [1;2;33m&lt;[0m[1;33mauto[0m[1;2;33m|[0m[1;33mdevice[0m[1;2;33m|[0m[1;33mcode[0m[1;2;33m&gt;[0m  auto: the device flow, or the      [2m│[0m
+[2m│[0m                                           browser based code flow where the  [2m│[0m
+[2m│[0m                                           server has no device flow. device  [2m│[0m
+[2m│[0m                                           or code force one.                 [2m│[0m
+[2m│[0m                                           [2m[default: auto]                   [0m [2m│[0m
+[2m│[0m [1;36m-[0m[1;36m-timeout[0m             [1;2;33m&lt;[0m[1;33mint[0m[1;2;33m&gt;[0m[1;33m             [0m  Set the timeout for login in       [2m│[0m
+[2m│[0m                                           secdonds, 0 for indefinite         [2m│[0m
+[2m│[0m                                           [2m[default: 30]                     [0m [2m│[0m
+[2m│[0m               [1;32m-v[0m      [1;2;33m&lt;[0m[1;33mint[0m[1;2;33m&gt;[0m[1;33m             [0m  Increase verbosity [2m[default: 0][0m    [2m│[0m
+[2m│[0m [1;36m-[0m[1;36m-version[0m     [1;32m-V[0m      [1;2;33m&lt;[0m[1;33mbool[0m[1;2;33m&gt;[0m[1;33m            [0m  Show version an exit               [2m│[0m
+[2m│[0m [1;36m-[0m[1;36m-help[0m                [1;2;33m&lt;[0m[1;33mbool[0m[1;2;33m&gt;[0m[1;33m            [0m  Show this message and exit.        [2m│[0m
 [2m╰──────────────────────────────────────────────────────────────────────────────╯[0m
 
 
@@ -587,6 +609,28 @@ of an already pre-existing valid refresh token.</p>
 </div>
 </li>
 </ol>
+<section id="choosing-the-login-flow-and-scopes">
+<h2>Choosing the login flow and scopes<a class="headerlink" href="#choosing-the-login-flow-and-scopes" title="Link to this heading">#</a></h2>
+<p>By default <code class="docutils literal notranslate"><span class="pre">freva-client</span> <span class="pre">auth</span></code> logs in with the device flow: it prints a link
+and a code that you can open on any device, which also works on HPC login nodes.
+Where the server offers no device flow it falls back to the browser based code
+flow.  <code class="docutils literal notranslate"><span class="pre">--flow</span></code> picks one explicitly:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">freva-client auth --flow code      # open the login page in the local browser</span>
+<span class="go">freva-client auth --flow device    # always print a link and a code</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--scope</span></code> asks for fewer scopes than the server’s default ones, e.g. for a
+tool that only needs to know who you are.  Such a token is cached next to your
+normal login and never replaces it:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">freva-client auth --scope openid email</span>
+</pre></div>
+</div>
+<p>The same options exist in Python:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">freva_client</span><span class="w"> </span><span class="kn">import</span> <span class="n">authenticate</span>
+
+<span class="n">token</span> <span class="o">=</span> <span class="n">authenticate</span><span class="p">(</span><span class="n">scopes</span><span class="o">=</span><span class="s2">"openid email"</span><span class="p">,</span> <span class="n">flow</span><span class="o">=</span><span class="s2">"code"</span><span class="p">)</span>
+</pre></div>
+</div>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>Avoid storing access tokens insecurely. Access tokens are sensitive and
@@ -597,6 +641,7 @@ plaintext or in code repositories. Instead:</p>
 <li><p>Rotate and expire tokens regularly if implementing long-running SPs.</p></li>
 </ul>
 </div>
+</section>
 </section>
 
 
@@ -650,7 +695,10 @@ plaintext or in code repositories. Instead:</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#freva_client.authenticate"><code class="docutils literal notranslate"><span class="pre">authenticate()</span></code></a></li>
 </ul>
 </li>
-<li class="toc-h1 nav-item toc-entry"><a class="reference internal nav-link" href="#using-the-command-line-interface">Using the command line interface</a></li>
+<li class="toc-h1 nav-item toc-entry"><a class="reference internal nav-link" href="#using-the-command-line-interface">Using the command line interface</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-the-login-flow-and-scopes">Choosing the login flow and scopes</a></li>
+</ul>
+</li>
 </ul>
 
   </nav></div>
@@ -668,8 +716,8 @@ plaintext or in code repositories. Instead:</p>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -702,7 +750,7 @@ plaintext or in code repositories. Instead:</p>
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
 </p></div>
       
     </div>
