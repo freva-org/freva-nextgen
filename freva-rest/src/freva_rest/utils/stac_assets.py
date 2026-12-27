@@ -277,7 +277,7 @@ def remote_access_desc(item_id: str) -> str:
 
     packages = ["xarray"]
     if engine == "zarr":
-        packages.append("zarr")
+        packages.extend(["zarr", "fsspec"])
     else:
         packages.extend(["fsspec", engine])
     backend = PROTOCOL_PACKAGES.get(protocol)

@@ -707,6 +707,7 @@ def test_remote_http_never_passes_anon(url) -> None:
 
     assert "anon" not in desc
     assert "aiohttp" in desc
+    assert "fsspec" in desc
 
 
 @pytest.mark.parametrize(
